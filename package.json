@@ -4,7 +4,7 @@
   "title": "Scapecast",
   "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
   "icon": "icon.png",
-  "author": "jake",
+  "author": "jakebrehm",
   "categories": [
     "Fun",
     "Data"
@@ -13,7 +13,7 @@
   "commands": [
     {
       "name": "search-grand-exchange",
-      "title": "Search Grand Exchange",
+      "title": "Search OSRS Grand Exchange",
       "subtitle": "Scapecast",
       "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
       "mode": "view",
@@ -29,6 +29,77 @@
       "subtitle": "Scapecast",
       "description": "Search the Old School RuneScape Wiki and open articles.",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "item-price",
+      "title": "Item Price",
+      "description": "Track the Grand Exchange buy price of one or more items.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "items",
+          "type": "textfield",
+          "required": true,
+          "title": "Items",
+          "description": "Item names or IDs, separated by commas (up to 12).",
+          "placeholder": "Abyssal whip, Twisted bow",
+          "default": "Abyssal whip"
+        },
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "How each item is shown: its sprite with name, price and change, or a price chart.",
+          "default": "icon",
+          "data": [
+            {
+              "title": "Icon",
+              "value": "icon"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            },
+            {
+              "title": "Rows",
+              "value": "rows"
+            },
+            {
+              "title": "Chart",
+              "value": "chart"
+            }
+          ]
+        },
+        {
+          "name": "range",
+          "type": "dropdown",
+          "required": false,
+          "title": "Time Range",
+          "description": "How much price history each chart shows.",
+          "default": "1d",
+          "data": [
+            {
+              "title": "24 hours",
+              "value": "1d"
+            },
+            {
+              "title": "7 days",
+              "value": "7d"
+            },
+            {
+              "title": "30 days",
+              "value": "30d"
+            },
+            {
+              "title": "1 year",
+              "value": "1y"
+            }
+          ]
+        }
+      ]
     }
   ],
   "scripts": {

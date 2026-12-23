@@ -133,3 +133,12 @@ export function searchItems(items: Item[], query: string, limit = 100): Item[] {
   scored.sort((a, b) => a.score - b.score || a.item.name.length - b.item.name.length);
   return scored.slice(0, limit).map((s) => s.item);
 }
+
+/** Find one item by ID ("4151") or name: exact match (case ignored) first, then the best search match. */
+export function findItem(items: Item[], query: string): Item | undefined {
+  const q = query.trim();
+  if (!q) return undefined;
+  if (/^\d+$/.test(q)) return items.find((item) => item.id === Number(q));
+  const lower = q.toLowerCase();
+  return items.find((item) => item.name.toLowerCase() === lower) ?? searchItems(items, q, 1)[0];
+}

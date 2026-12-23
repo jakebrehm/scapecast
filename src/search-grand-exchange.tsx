@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, Keyboard, LaunchProps, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { PriceHistory } from "./components/price-history";
@@ -20,8 +20,9 @@ import {
 
 const NATURE_RUNE_ID = "561";
 
-export default function SearchGrandExchange() {
-  const [query, setQuery] = useState("");
+export default function SearchGrandExchange(props: LaunchProps) {
+  // fallbackText pre-fills the search, e.g. when opened from the Item Price widget.
+  const [query, setQuery] = useState(props.fallbackText ?? "");
   const [showingDetail, setShowingDetail] = useState(true);
   // Bumping this re-runs the price fetches with force = true, bypassing the cache.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -48,6 +49,7 @@ export default function SearchGrandExchange() {
       isLoading={items.isLoading || latest.isLoading || day.isLoading || sprite.isLoading}
       filtering={false}
       throttle
+      searchText={query}
       onSearchTextChange={setQuery}
       onSelectionChange={setSelectedId}
       searchBarPlaceholder="Search Grand Exchange items..."
