@@ -1,0 +1,56 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "scapecast",
+  "title": "Scapecast",
+  "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
+  "icon": "icon.png",
+  "author": "jake",
+  "categories": [
+    "Fun",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-grand-exchange",
+      "title": "Search Grand Exchange",
+      "subtitle": "Scapecast",
+      "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
+      "mode": "view",
+      "keywords": [
+        "ge",
+        "price",
+        "osrs"
+      ]
+    },
+    {
+      "name": "search-wiki",
+      "title": "Search OSRS Wiki",
+      "subtitle": "Scapecast",
+      "description": "Search the Old School RuneScape Wiki and open articles.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}
