@@ -21,6 +21,23 @@
         "ge",
         "price",
         "osrs"
+      ],
+      "preferences": [
+        {
+          "name": "columns",
+          "type": "dropdown",
+          "required": false,
+          "title": "Columns",
+          "description": "How many items to show per row.",
+          "default": "6",
+          "data": [
+            { "title": "4", "value": "4" },
+            { "title": "5", "value": "5" },
+            { "title": "6", "value": "6" },
+            { "title": "7", "value": "7" },
+            { "title": "8", "value": "8" }
+          ]
+        }
       ]
     },
     {
