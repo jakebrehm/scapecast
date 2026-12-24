@@ -107,14 +107,6 @@
               "value": "icon"
             },
             {
-              "title": "Tiles",
-              "value": "tiles"
-            },
-            {
-              "title": "Rows",
-              "value": "rows"
-            },
-            {
               "title": "Chart",
               "value": "chart"
             }

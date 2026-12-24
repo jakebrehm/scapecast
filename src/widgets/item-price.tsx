@@ -16,8 +16,7 @@ import { getSprite } from "../lib/sprites";
 
 /**
  * The buy price of each configured item and its change over the chosen time range, shown in the chosen layout:
- * - icon: a Widget.Gauges ring card, each item's sprite inside a ring with its name, price and change beside it.
- * - tiles / rows: a Widget.List, each item with its sprite, name, price and change.
+ * - icon (default): a Widget.Gauges ring card, each item's sprite inside a ring with its name, price and change.
  * - chart: a Widget.Charts card, each item with a line chart of its price.
  * Raycast decides the card's size and arrangement; the widget only picks the template.
  */
@@ -111,30 +110,6 @@ export default function ItemPriceWidget() {
       <Widget.EmptyState title="Couldn't load prices" subtitle={error.message} />
     ) : null;
 
-  if (layout === "icon") {
-    // A ring with an icon puts the icon in the ring on the left, with the value on top beside it and the subtitle
-    // under it; the title is only shown on hover. So the name goes in the value, and price and change in the subtitle.
-    return (
-      <Widget.Gauges isLoading={loading} variant={Widget.Gauges.Variant.Ring}>
-        {entries.map((entry) => (
-          <Widget.Gauges.Item
-            key={entry.item.id}
-            id={String(entry.item.id)}
-            title={entry.item.name}
-            value={entry.item.name}
-            subtitle={`${formatGpShort(entry.buy)} · ${formatPercent(entry.change)}`}
-            icon={spriteIcon(entry)}
-            fraction={rangePosition(entry)}
-            color={changeColor(entry.change)}
-            tooltip={`${priceTooltip(entry)}. The ring shows where the price sits between its ${rangeLabel} low and high.`}
-            actions={<ItemActions entry={entry} />}
-          />
-        ))}
-        {emptyState}
-      </Widget.Gauges>
-    );
-  }
-
   if (layout === "chart") {
     return (
       <Widget.Charts isLoading={loading}>
@@ -159,21 +134,26 @@ export default function ItemPriceWidget() {
     );
   }
 
+  // A ring with an icon puts the icon in the ring on the left, with the value on top beside it and the subtitle
+  // under it; the title is only shown on hover. So the name goes in the value, and price and change in the subtitle.
   return (
-    <Widget.List isLoading={loading} layout={layout === "rows" ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}>
+    <Widget.Gauges isLoading={loading} variant={Widget.Gauges.Variant.Ring}>
       {entries.map((entry) => (
-        <Widget.List.Item
+        <Widget.Gauges.Item
           key={entry.item.id}
           id={String(entry.item.id)}
-          icon={{ value: spriteIcon(entry), tooltip: priceTooltip(entry) }}
           title={entry.item.name}
-          subtitle={formatGpShort(entry.buy)}
-          accessories={[changeAccessory(entry.change, rangeLabel)]}
+          value={entry.item.name}
+          subtitle={`${formatGpShort(entry.buy)} · ${formatPercent(entry.change)}`}
+          icon={spriteIcon(entry)}
+          fraction={rangePosition(entry)}
+          color={changeColor(entry.change)}
+          tooltip={`${priceTooltip(entry)}. The ring shows where the price sits between its ${rangeLabel} low and high.`}
           actions={<ItemActions entry={entry} />}
         />
       ))}
       {emptyState}
-    </Widget.List>
+    </Widget.Gauges>
   );
 }
 
