@@ -29,6 +29,36 @@
       "subtitle": "Scapecast",
       "description": "Search the Old School RuneScape Wiki and open articles.",
       "mode": "view"
+    },
+    {
+      "name": "lookup-player",
+      "title": "Look up OSRS Player",
+      "subtitle": "Scapecast",
+      "description": "Show a player's skills, boss kills, activities and weekly gains from Wise Old Man.",
+      "mode": "view",
+      "keywords": [
+        "stats",
+        "hiscores",
+        "wise old man",
+        "wom"
+      ],
+      "arguments": [
+        {
+          "name": "username",
+          "type": "text",
+          "placeholder": "Username",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "defaultUsername",
+          "type": "textfield",
+          "required": false,
+          "title": "Default Username",
+          "description": "Looked up when you don't type a username, e.g. your own account."
+        }
+      ]
     }
   ],
   "widgets": [

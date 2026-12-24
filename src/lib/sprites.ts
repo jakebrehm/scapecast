@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { wikiFetch } from "./http";
+import { apiFetch } from "./http";
 import { Item, itemIconUrl } from "./prices";
 
 /**
@@ -47,7 +47,7 @@ async function loadSprite(item: Item): Promise<string | null> {
       const now = new Date();
       await utimes(path, now, now); // mark as recently used for pruning
     } else {
-      const source = Buffer.from(await (await wikiFetch(itemIconUrl(item), "image/png")).arrayBuffer());
+      const source = Buffer.from(await (await apiFetch(itemIconUrl(item), { accept: "image/png" })).arrayBuffer());
       await mkdir(SPRITE_DIR, { recursive: true });
       // Write then rename, so a half-written file is never read.
       const tmp = `${path}.${process.pid}.tmp`;

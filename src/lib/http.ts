@@ -1,7 +1,7 @@
 import { Cache } from "@raycast/api";
 
 /**
- * The OSRS Wiki requires a descriptive User-Agent on every API request:
+ * The OSRS Wiki and Wise Old Man both ask for a descriptive User-Agent with contact details on every request:
  * https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices#Please_set_a_descriptive_User-Agent!
  */
 export const USER_AGENT = "Scapecast Raycast extension - https://www.raycast.com/jakebrehm/scapecast";
@@ -40,7 +40,7 @@ export async function cachedJson<T>(key: string, url: string, options: CachedJso
   }
 
   try {
-    const response = await wikiFetch(url, "application/json");
+    const response = await apiFetch(url, { accept: "application/json" });
     const raw: unknown = await response.json();
     const data = (options.transform ? options.transform(raw) : raw) as T;
     cache.set(key, JSON.stringify({ fetchedAt: Date.now(), data } satisfies CacheEntry<T>));
@@ -54,13 +54,32 @@ export async function cachedJson<T>(key: string, url: string, options: CachedJso
   }
 }
 
-/** fetch() with the required User-Agent; throws on non-2xx responses. */
-export async function wikiFetch(url: string, accept = "*/*"): Promise<Response> {
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept } });
+/** A non-2xx response, with its status so callers can tell e.g. "not found" from other failures. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Request failed: ${status} ${statusText}`);
+    this.name = "HttpError";
+  }
+}
+
+/** fetch() with the required User-Agent; throws an HttpError on non-2xx responses. */
+export async function apiFetch(
+  url: string,
+  { accept = "*/*", method = "GET" }: { accept?: string; method?: "GET" | "POST" } = {},
+): Promise<Response> {
+  const response = await fetch(url, { method, headers: { "User-Agent": USER_AGENT, Accept: accept } });
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status} ${response.statusText}`);
+    throw new HttpError(response.status, response.statusText);
   }
   return response;
+}
+
+/** Store data under a cachedJson key, e.g. a fresh result that came back from a POST. */
+export function writeCache<T>(key: string, data: T, cache: Cache = defaultCache): void {
+  cache.set(key, JSON.stringify({ fetchedAt: Date.now(), data } satisfies CacheEntry<T>));
 }
 
 function readEntry<T>(cache: Cache, key: string): CacheEntry<T> | undefined {
