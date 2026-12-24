@@ -1,51 +1,57 @@
-import { Action, ActionPanel, Cache, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Image, LaunchProps, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { cachedJson, HOUR } from "./lib/http";
+import { escapeMarkdown, searchWiki, WikiPage } from "./lib/wiki";
 
-const WIKI_API = "https://oldschool.runescape.wiki/api.php";
+/** Tallest the page image is shown in the detail panel, in points. */
+const IMAGE_HEIGHT = 140;
 
-// Search results per query, kept for a day. Oldest queries are evicted first once the cache is full.
-const searchCache = new Cache({ namespace: "wiki-search", capacity: 1024 * 1024 });
-
-// MediaWiki opensearch returns [query, titles[], descriptions[], urls[]].
-type OpenSearchResponse = [string, string[], string[], string[]];
-
-type WikiResult = { title: string; url: string };
-
-async function searchWiki(query: string): Promise<WikiResult[]> {
-  const q = query.trim();
-  if (!q) return [];
-  const params = new URLSearchParams({ action: "opensearch", search: q, limit: "20", namespace: "0", format: "json" });
-  return cachedJson<WikiResult[]>(`search:${q.toLowerCase()}`, `${WIKI_API}?${params}`, {
-    ttl: 24 * HOUR,
-    cache: searchCache,
-    transform: (raw) => {
-      const [, titles, , urls] = raw as OpenSearchResponse;
-      return titles.map((title, i) => ({ title, url: urls[i] }));
-    },
-  });
-}
-
-export default function SearchWiki() {
-  const [query, setQuery] = useState("");
+export default function SearchWiki(props: LaunchProps) {
+  const [query, setQuery] = useState(props.fallbackText ?? "");
+  const [showingDetail, setShowingDetail] = useState(true);
   const { data, isLoading } = usePromise(searchWiki, [query]);
   const results = query.trim() ? (data ?? []) : [];
 
   return (
-    <List isLoading={isLoading} onSearchTextChange={setQuery} searchBarPlaceholder="Search the OSRS Wiki..." throttle>
+    <List
+      isLoading={isLoading}
+      filtering={false}
+      throttle
+      searchText={query}
+      onSearchTextChange={setQuery}
+      searchBarPlaceholder="Search the OSRS Wiki..."
+      isShowingDetail={showingDetail && results.length > 0}
+    >
       {query.trim() === "" ? (
-        <List.EmptyView icon={Icon.Book} title="Search the Old School RuneScape Wiki" />
+        <List.EmptyView
+          icon={Icon.Book}
+          title="Search the Old School RuneScape Wiki"
+          description="Searches article text, so questions like “how to get to zanaris” work too."
+        />
       ) : (
-        results.map((result) => (
+        results.map((page) => (
           <List.Item
-            key={result.url}
-            icon={Icon.Document}
-            title={result.title}
+            key={page.url}
+            title={page.title}
+            icon={page.image ? { source: page.image.url, mask: Image.Mask.RoundedRectangle } : Icon.Document}
+            detail={<List.Item.Detail markdown={pageMarkdown(page)} />}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser url={result.url} />
-                <Action.CopyToClipboard title="Copy URL" content={result.url} />
+                <ActionPanel.Section>
+                  <Action.OpenInBrowser url={page.url} />
+                  <Action.CopyToClipboard title="Copy URL" content={page.url} />
+                  <Action.CopyToClipboard
+                    title="Copy as Markdown Link"
+                    content={`[${page.title}](${page.url})`}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
+                  />
+                </ActionPanel.Section>
+                <Action
+                  title={showingDetail ? "Hide Details" : "Show Details"}
+                  icon={Icon.Sidebar}
+                  shortcut={{ modifiers: ["cmd"], key: "d" }}
+                  onAction={() => setShowingDetail((s) => !s)}
+                />
               </ActionPanel>
             }
           />
@@ -53,4 +59,36 @@ export default function SearchWiki() {
       )}
     </List>
   );
+}
+
+/** Image, title, where the search matched, then the article's intro. */
+function pageMarkdown(page: WikiPage): string {
+  const image = page.image
+    ? // Never enlarge small images (they'd blur); shrink tall ones to fit.
+      `![${escapeMarkdown(page.title)}](${page.image.url}${page.image.url.includes("?") ? "&" : "?"}raycast-height=${Math.min(
+        IMAGE_HEIGHT,
+        page.image.height,
+      )})`
+    : "";
+  const intro = page.intro
+    .split(/\n+/)
+    .map((paragraph) => escapeMarkdown(paragraph))
+    .join("\n\n");
+
+  return [
+    image,
+    `# ${escapeMarkdown(page.title)}`,
+    page.snippet && !snippetInIntro(page) ? `> …${page.snippet}…` : "",
+    intro,
+    `[Read on the wiki →](${page.url})`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Whether the matched snippet is just part of the intro, which is shown anyway. */
+function snippetInIntro(page: WikiPage): boolean {
+  const plain = (text: string) => text.replace(/\\(.)/g, "$1").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  const snippet = plain(page.snippet);
+  return snippet.length > 0 && plain(page.intro).includes(snippet.slice(0, 60));
 }
