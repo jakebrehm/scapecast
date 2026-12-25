@@ -19,7 +19,9 @@ const MAX_ITEMS = 12;
 
 type Settings = Preferences.Widgets.ItemPrice;
 
-const RANGES: Record<Settings["range"], { days: number; step: Timestep; label: string }> = {
+type Range = { days: number; step: Timestep; label: string };
+
+const RANGES: Record<Settings["range"], Range> = {
   "1d": { days: 1, step: "1h", label: "24h" },
   "7d": { days: 7, step: "1h", label: "7d" },
   "30d": { days: 30, step: "6h", label: "30d" },
@@ -33,10 +35,12 @@ type Entry = {
   sell: number | null;
   change: number | null;
   points: Widget.Charts.Point[];
+  start: number;
+  span: string;
 };
 
-async function loadEntries(itemNames: string, days: number, step: Timestep) {
-  const start = Date.now() - days * DAY;
+async function loadEntries(itemNames: string, range: Range) {
+  const rangeStart = Date.now() - range.days * DAY;
   const [allItems, latest] = await Promise.all([getItems(), getLatestPrices()]);
   const names = itemNames
     .split(",")
@@ -53,23 +57,26 @@ async function loadEntries(itemNames: string, days: number, step: Timestep) {
 
   const entries = await Promise.all(
     items.slice(0, MAX_ITEMS).map(async (item): Promise<Entry> => {
-      const [series, sprite] = await Promise.all([getTimeseries(item.id, step).catch(() => []), getSprite(item)]);
+      const [series, sprite] = await Promise.all([getTimeseries(item.id, range.step).catch(() => []), getSprite(item)]);
       const points = series
-        .filter((p) => p.timestamp * 1000 >= start && p.avgHighPrice != null)
+        .filter((p) => p.timestamp * 1000 >= rangeStart && p.avgHighPrice != null)
         .map((p) => ({ time: p.timestamp * 1000, value: p.avgHighPrice }));
       const buy = latest[item.id]?.high ?? null;
       const first = points[0]?.value;
       const change = buy != null && first ? ((buy - first) / first) * 100 : null;
-      return { item, sprite, buy, sell: latest[item.id]?.low ?? null, change, points };
+      // Items with less history than the range (e.g. new releases) get a shorter chart, labelled with its real span.
+      const start = points[0]?.time ?? rangeStart;
+      const span = start - rangeStart > range.days * DAY * 0.1 ? formatSpan(Date.now() - start) : range.label;
+      return { item, sprite, buy, sell: latest[item.id]?.low ?? null, change, points, start, span };
     }),
   );
-  return { entries, notFound, start };
+  return { entries, notFound };
 }
 
 export default function ItemPriceWidget() {
   const settings = getPreferenceValues<Settings>();
   const range = RANGES[settings.range] ?? RANGES["1d"];
-  const { data, isLoading, error, revalidate } = usePromise(loadEntries, [settings.items, range.days, range.step], {
+  const { data, isLoading, error, revalidate } = usePromise(loadEntries, [settings.items, range], {
     onError: () => undefined,
   });
 
@@ -100,14 +107,14 @@ export default function ItemPriceWidget() {
             id={String(entry.item.id)}
             title={entry.item.name}
             points={entry.points}
-            start={data?.start}
+            start={entry.start}
             end={Date.now()}
             color={changeColor(entry.change)}
             accessories={[
               { icon: spriteIcon(entry), text: formatShort(entry.buy), tooltip: priceTooltip(entry) },
               {
                 text: { value: formatPercent(entry.change), color: changeColor(entry.change) },
-                tooltip: `Change over ${range.label}`,
+                tooltip: `Change over ${entry.span}`,
               },
             ]}
             actions={<ItemActions entry={entry} />}
@@ -132,7 +139,7 @@ export default function ItemPriceWidget() {
           icon={spriteIcon(entry)}
           fraction={rangePosition(entry)}
           color={changeColor(entry.change)}
-          tooltip={`${priceTooltip(entry)}. The ring shows where the price sits between its ${range.label} low and high.`}
+          tooltip={`${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.`}
           actions={<ItemActions entry={entry} />}
         />
       ))}
@@ -176,4 +183,9 @@ function rangePosition({ buy, points }: Entry): number | undefined {
 function changeColor(change: number | null) {
   if (change == null) return undefined;
   return change >= 0 ? Color.Green : Color.Red;
+}
+
+function formatSpan(milliseconds: number): string {
+  const hours = Math.max(1, Math.round(milliseconds / (60 * 60 * 1000)));
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
