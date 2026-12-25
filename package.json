@@ -10,6 +10,15 @@
     "Data"
   ],
   "license": "MIT",
+  "preferences": [
+    {
+      "name": "defaultUsername",
+      "type": "textfield",
+      "required": false,
+      "title": "Your Username",
+      "description": "Your RuneScape name. Look up OSRS Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats."
+    }
+  ],
   "commands": [
     {
       "name": "search-grand-exchange",
@@ -31,11 +40,26 @@
           "description": "How many items to show per row.",
           "default": "6",
           "data": [
-            { "title": "4", "value": "4" },
-            { "title": "5", "value": "5" },
-            { "title": "6", "value": "6" },
-            { "title": "7", "value": "7" },
-            { "title": "8", "value": "8" }
+            {
+              "title": "4",
+              "value": "4"
+            },
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            }
           ]
         }
       ]
@@ -69,13 +93,6 @@
       ],
       "preferences": [
         {
-          "name": "defaultUsername",
-          "type": "textfield",
-          "required": false,
-          "title": "Default Username",
-          "description": "Looked up when you don't type a username, e.g. your own account."
-        },
-        {
           "name": "columns",
           "type": "dropdown",
           "required": false,
@@ -83,11 +100,26 @@
           "description": "How many tiles to show per row.",
           "default": "6",
           "data": [
-            { "title": "4", "value": "4" },
-            { "title": "5", "value": "5" },
-            { "title": "6", "value": "6" },
-            { "title": "7", "value": "7" },
-            { "title": "8", "value": "8" }
+            {
+              "title": "4",
+              "value": "4"
+            },
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            }
           ]
         }
       ]
@@ -154,8 +186,59 @@
           ]
         }
       ]
+    },
+    {
+      "name": "my-account",
+      "title": "My Account",
+      "description": "Your OSRS account at a glance: total and combat level, this week's XP and most-trained skill, boss kills and collection log count.",
+      "interval": "1h"
     }
   ],
+  "tools": [
+    {
+      "name": "get-item-price",
+      "title": "Get Item Price",
+      "description": "Get live Grand Exchange prices for an Old School RuneScape item: instant buy and sell prices, margin, 24-hour volume, buy limit and high alch value."
+    },
+    {
+      "name": "get-player-stats",
+      "title": "Get Player Stats",
+      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores and this week's gains from Wise Old Man. Works for the user's own account when no username is given."
+    },
+    {
+      "name": "search-wiki",
+      "title": "Search Wiki",
+      "description": "Search the Old School RuneScape Wiki and get the best matching pages with their opening paragraphs."
+    },
+    {
+      "name": "read-wiki-page",
+      "title": "Read Wiki Page",
+      "description": "Read the full text of an Old School RuneScape Wiki article by its title."
+    }
+  ],
+  "ai": {
+    "instructions": "These tools are for Old School RuneScape (OSRS), not RuneScape 3. Prices are in gp: the instant-buy price is what a player pays to buy straight away, and the instant-sell price is what they get selling straight away. Write large amounts the way players do (e.g. 1.2M, 450K) alongside exact figures when useful. For game knowledge (quests, bosses, items, locations, mechanics), search the wiki and read the relevant page rather than answering from memory, and link the wiki pages you used. Player stats come from Wise Old Man and may be a little out of date; mention when they were last updated if it matters.",
+    "evals": [
+      {
+        "input": "@scapecast what's a twisted bow worth right now?"
+      },
+      {
+        "input": "@scapecast is it profitable to high alch rune platebodies?"
+      },
+      {
+        "input": "@scapecast what's Lynx Titan's Slayer level?"
+      },
+      {
+        "input": "@scapecast how much XP did I gain this week?"
+      },
+      {
+        "input": "@scapecast how do I get to Zanaris?"
+      },
+      {
+        "input": "@scapecast what are the requirements for Dragon Slayer II?"
+      }
+    ]
+  },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",

@@ -8,15 +8,17 @@ import {
   Image,
   Keyboard,
   LaunchProps,
-  openCommandPreferences,
+  List,
+  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { MetricProfile, PlayerProfile, SkillProfile } from "./components/player-profiles";
-import { formatNumber } from "./lib/format";
+import { formatNumber, timeAgo } from "./lib/format";
 import { HttpError } from "./lib/http";
+import { isSaved, recordRecent, removeRecent, toggleSaved, usePlayerLists } from "./lib/players";
 import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
 import { getGains, getPlayer, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
@@ -47,13 +49,23 @@ type Tile = {
 };
 
 /**
+ * Opens the typed username or the default one straight away; with neither, shows the player picker (saved and
+ * recently viewed players).
+ */
+export default function LookUpPlayer(props: Props) {
+  const { defaultUsername } = getPreferenceValues<Preferences.LookupPlayer>();
+  const username = (props.arguments.username || defaultUsername || "").trim();
+  return username ? <PlayerGrid username={username} /> : <PlayerPicker />;
+}
+
+/**
  * A player's hiscores as a grid, like the in-game skills tab: an overview, then skills, bosses and activities.
  * Enter opens a profile page for the tile.
  */
-export default function LookUpPlayer(props: Props) {
+function PlayerGrid({ username }: { username: string }) {
   const preferences = getPreferenceValues<Preferences.LookupPlayer>();
-  const username = (props.arguments.username || preferences.defaultUsername || "").trim();
   const columns = Number(preferences.columns) || 6;
+  const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
   // Bumping this re-runs the fetches with force = true, bypassing the cache.
   const [reloadKey, setReloadKey] = useState(0);
@@ -90,6 +102,15 @@ export default function LookUpPlayer(props: Props) {
 
   const reload = () => setReloadKey((k) => k + 1);
 
+  // Remember players that load, under their own capitalization, for the picker's Recent section.
+  const displayName = player.data?.displayName;
+  useEffect(() => {
+    if (displayName) void recordRecent(displayName);
+  }, [displayName]);
+
+  const name = displayName ?? username;
+  const saved = isSaved(lists, name);
+
   // Shared by every tile and profile page.
   const actions = (
     <>
@@ -108,6 +129,18 @@ export default function LookUpPlayer(props: Props) {
       </ActionPanel.Section>
       <ActionPanel.Section>
         <Action
+          title={saved ? "Remove from Saved Players" : "Save Player"}
+          icon={saved ? Icon.StarDisabled : Icon.Star}
+          shortcut={Keyboard.Shortcut.Common.Pin}
+          onAction={() => toggleSavedWithToast(name)}
+        />
+        <Action.Push
+          title="Look up Another Player"
+          icon={Icon.MagnifyingGlass}
+          shortcut={{ modifiers: ["cmd"], key: "l" }}
+          target={<PlayerPicker />}
+        />
+        <Action
           title="Reload"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
@@ -120,23 +153,6 @@ export default function LookUpPlayer(props: Props) {
   const sections = player.data?.latestSnapshot ? buildSections(player.data, gains.data, actions) : undefined;
   const allTiles = sections ? Object.values(sections).flat() : [];
   const sprites = usePixelSprites(allTiles.flatMap((tile) => (tile.sprite ? [tile.sprite] : [])));
-
-  if (!username) {
-    return (
-      <Grid>
-        <Grid.EmptyView
-          icon={Icon.Person}
-          title="Which player?"
-          description="Type a username after the command name, or set a default username in the command's settings."
-          actions={
-            <ActionPanel>
-              <Action title="Set Default Username" icon={Icon.Gear} onAction={openCommandPreferences} />
-            </ActionPanel>
-          }
-        />
-      </Grid>
-    );
-  }
 
   if (!sections) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
@@ -158,6 +174,7 @@ export default function LookUpPlayer(props: Props) {
                   icon={Icon.Download}
                   onAction={update}
                 />
+                <Action.Push title="Look up Another Player" icon={Icon.MagnifyingGlass} target={<PlayerPicker />} />
                 <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
               </ActionPanel>
             }
@@ -202,6 +219,102 @@ export default function LookUpPlayer(props: Props) {
       )}
     </Grid>
   );
+}
+
+/** Saved and recently viewed players; typing a name offers to look it up. */
+function PlayerPicker() {
+  const [searchText, setSearchText] = useState("");
+  const { lists, isLoading } = usePlayerLists();
+  const typed = searchText.trim();
+  const matches = (n: string) => n.toLowerCase().includes(typed.toLowerCase());
+
+  const saved = (lists?.saved ?? []).filter(matches);
+  const recent = (lists?.recent ?? []).filter((p) => matches(p.name) && !isSaved(lists, p.name));
+  const exact = [...saved, ...recent.map((p) => p.name)].some((n) => n.toLowerCase() === typed.toLowerCase());
+
+  const playerItem = (name: string, accessory?: List.Item.Accessory) => {
+    const isPlayerSaved = isSaved(lists, name);
+    return (
+      <List.Item
+        key={name}
+        title={name}
+        icon={isPlayerSaved ? { source: Icon.Star, tintColor: Color.Yellow } : Icon.Person}
+        accessories={accessory ? [accessory] : undefined}
+        actions={
+          <ActionPanel>
+            <Action.Push title="Look up Player" icon={Icon.MagnifyingGlass} target={<PlayerGrid username={name} />} />
+            <Action
+              title={isPlayerSaved ? "Remove from Saved Players" : "Save Player"}
+              icon={isPlayerSaved ? Icon.StarDisabled : Icon.Star}
+              shortcut={Keyboard.Shortcut.Common.Pin}
+              onAction={() => toggleSavedWithToast(name)}
+            />
+            {!isPlayerSaved && (
+              <Action
+                title="Remove from Recent"
+                icon={Icon.XMarkCircle}
+                style={Action.Style.Destructive}
+                shortcut={Keyboard.Shortcut.Common.Remove}
+                onAction={() => removeRecent(name)}
+              />
+            )}
+            <Action.OpenInBrowser title="Open on Wise Old Man" url={playerProfileUrl(name)} />
+          </ActionPanel>
+        }
+      />
+    );
+  };
+
+  return (
+    <List
+      isLoading={isLoading}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Type a username, or pick a player below..."
+      navigationTitle="Look up OSRS Player"
+    >
+      {typed && !exact && (
+        <List.Section title="Look Up">
+          <List.Item
+            title={typed}
+            subtitle="Look up this player"
+            icon={Icon.MagnifyingGlass}
+            actions={
+              <ActionPanel>
+                <Action.Push title="Look up Player" target={<PlayerGrid username={typed} />} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+      <List.Section title="Saved">{saved.map((name) => playerItem(name))}</List.Section>
+      <List.Section title="Recent">
+        {recent.map((p) => playerItem(p.name, { text: timeAgo(p.viewedAt / 1000), tooltip: "Last viewed" }))}
+      </List.Section>
+      {!typed && saved.length === 0 && recent.length === 0 && (
+        <List.EmptyView
+          icon={Icon.Person}
+          title="Which player?"
+          description="Type a username to look them up. Players you view show up here, and you can save favorites. Set your own username in the extension's settings to open straight to your stats."
+          actions={
+            <ActionPanel>
+              <Action title="Set Your Username" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      )}
+    </List>
+  );
+}
+
+async function toggleSavedWithToast(name: string) {
+  const nowSaved = await toggleSaved(name);
+  await showToast({
+    style: Toast.Style.Success,
+    title: nowSaved ? "Player saved" : "Removed from saved players",
+    message: name,
+  });
 }
 
 function TileSection({

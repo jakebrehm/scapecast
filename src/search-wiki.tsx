@@ -1,13 +1,15 @@
 import { Action, ActionPanel, Icon, Image, LaunchProps, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
+import { useInitialSearch } from "./lib/use-initial-search";
 import { escapeMarkdown, searchWiki, WikiPage } from "./lib/wiki";
 
 /** Tallest the page image is shown in the detail panel, in points. */
 const IMAGE_HEIGHT = 140;
 
 export default function SearchWiki(props: LaunchProps) {
-  const [query, setQuery] = useState(props.fallbackText ?? "");
+  // Pre-filled from text selected in the app you were using, if any.
+  const [query, setQuery] = useInitialSearch(props.fallbackText);
   const [showingDetail, setShowingDetail] = useState(true);
   const { data, isLoading } = usePromise(searchWiki, [query]);
   const results = query.trim() ? (data ?? []) : [];

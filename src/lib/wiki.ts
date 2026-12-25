@@ -104,3 +104,44 @@ function decodeEntities(text: string): string {
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
 }
+
+/** The most article text handed to Raycast AI at once; long guides are cut off here. */
+const MAX_ARTICLE_CHARS = 12_000;
+
+export type WikiArticle = { title: string; url: string; text: string; truncated: boolean };
+
+/** A whole article as plain text (following redirects), for Raycast AI to read. Undefined if there's no such page. */
+export async function getWikiArticle(title: string): Promise<WikiArticle | undefined> {
+  const params = new URLSearchParams({
+    action: "query",
+    format: "json",
+    formatversion: "2",
+    redirects: "1",
+    prop: "extracts|info",
+    explaintext: "1",
+    inprop: "url",
+    titles: title.trim(),
+  });
+  type Response = { query?: { pages?: { title: string; missing?: boolean; extract?: string; fullurl?: string }[] } };
+  // Only the trimmed article is cached, not the whole response.
+  const article = await cachedJson<WikiArticle | null>(
+    `article:${title.trim().toLowerCase()}`,
+    `${WIKI_API}?${params}`,
+    {
+      ttl: 24 * HOUR,
+      cache: searchCache,
+      transform: (raw) => {
+        const page = (raw as Response).query?.pages?.[0];
+        if (!page || page.missing || !page.extract) return null;
+        return {
+          title: page.title,
+          url:
+            page.fullurl ?? `https://oldschool.runescape.wiki/w/${encodeURIComponent(page.title.replace(/ /g, "_"))}`,
+          text: page.extract.slice(0, MAX_ARTICLE_CHARS),
+          truncated: page.extract.length > MAX_ARTICLE_CHARS,
+        } satisfies WikiArticle;
+      },
+    },
+  );
+  return article ?? undefined;
+}

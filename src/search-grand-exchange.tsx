@@ -15,6 +15,7 @@ import {
   LatestPrice,
   searchItems,
 } from "./lib/prices";
+import { useInitialSearch } from "./lib/use-initial-search";
 import { useSprites } from "./lib/use-sprites";
 
 const NATURE_RUNE_ID = "561";
@@ -38,8 +39,8 @@ const BROWSE_MODES: Record<BrowseMode, { title: string; icon: Icon }> = {
  * Enter opens the item's profile.
  */
 export default function SearchGrandExchange(props: LaunchProps) {
-  // fallbackText pre-fills the search, e.g. when opened from the Item Price widget.
-  const [query, setQuery] = useState(props.fallbackText ?? "");
+  // Pre-filled from the Item Price widget (fallbackText) or from text selected in the app you were using.
+  const [query, setQuery] = useInitialSearch(props.fallbackText);
   const [mode, setMode] = useState<BrowseMode>("traded");
   // Bumping this re-runs the price fetches with force = true, bypassing the cache.
   const [refreshKey, setRefreshKey] = useState(0);
