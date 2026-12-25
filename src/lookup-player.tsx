@@ -16,16 +16,17 @@ import {
 import { usePromise } from "@raycast/utils";
 import { ReactNode, useEffect, useState } from "react";
 import { MetricProfile, PlayerProfile, SkillProfile } from "./components/player-profiles";
-import { formatNumber, timeAgo } from "./lib/format";
+import { capitalize, formatNumber, timeAgo } from "./lib/format";
 import { HttpError } from "./lib/http";
 import { isSaved, recordRecent, removeRecent, toggleSaved, usePlayerLists } from "./lib/players";
 import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
-import { getGains, getPlayer, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
+import { getPlayer, getWeeklyGains, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
 
-type Props = LaunchProps<{ arguments: Arguments.LookupPlayer }>;
+const PLACEHOLDER = "sprite-placeholder.png";
 
 type Category = "all" | "skills" | "bosses" | "activities";
+
 const CATEGORIES: Record<Category, string> = {
   all: "Everything",
   skills: "Skills",
@@ -33,57 +34,51 @@ const CATEGORIES: Record<Category, string> = {
   activities: "Activities",
 };
 
-const PLACEHOLDER = "sprite-placeholder.png";
-
-/** One tile of the grid, and the profile page it opens. */
 type Tile = {
   id: string;
   title: string;
   subtitle: string;
-  /** Pixel-art image to upscale, or a vector icon for tiles without one. */
   sprite?: SpriteSource;
   icon?: Image.ImageLike;
-  /** Shown in the tile's corner, e.g. a green arrow for XP gained this week. */
   accessory?: Grid.Item.Accessory;
   profile: ReactNode;
 };
 
-/**
- * Opens the typed username or the default one straight away; with neither, shows the player picker (saved and
- * recently viewed players).
- */
-export default function LookUpPlayer(props: Props) {
-  const { defaultUsername } = getPreferenceValues<Preferences.LookupPlayer>();
-  const username = (props.arguments.username || defaultUsername || "").trim();
+type Section = { title: string; subtitle?: string; category: Category; tiles: Tile[] };
+
+export default function LookUpPlayer(props: LaunchProps<{ arguments: Arguments.LookupPlayer }>) {
+  const username = (props.arguments.username || getPreferenceValues<Preferences>().defaultUsername || "").trim();
   return username ? <PlayerGrid username={username} /> : <PlayerPicker />;
 }
 
-/**
- * A player's hiscores as a grid, like the in-game skills tab: an overview, then skills, bosses and activities.
- * Enter opens a profile page for the tile.
- */
 function PlayerGrid({ username }: { username: string }) {
-  const preferences = getPreferenceValues<Preferences.LookupPlayer>();
-  const columns = Number(preferences.columns) || 6;
+  const columns = Number(getPreferenceValues<Preferences.LookupPlayer>().columns) || 6;
   const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
-  // Bumping this re-runs the fetches with force = true, bypassing the cache.
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reloadCount, setReloadCount] = useState(0);
 
-  const player = usePromise((name: string, key: number) => getPlayer(name, key > 0), [username, reloadKey], {
-    execute: username.length > 0,
-    onError: () => undefined, // shown in the empty view instead of a toast
+  const player = usePromise((name: string, count: number) => getPlayer(name, count > 0), [username, reloadCount], {
+    onError: () => undefined,
   });
-  const gains = usePromise((name: string, key: number) => getGains(name, "week", key > 0), [username, reloadKey], {
+  const gains = usePromise((name: string, count: number) => getWeeklyGains(name, count > 0), [username, reloadCount], {
     execute: player.data != null,
-    onError: () => undefined, // gains are optional extras
+    onError: () => undefined,
   });
+
+  const displayName = player.data?.displayName;
+  useEffect(() => {
+    if (displayName) recordRecent(displayName);
+  }, [displayName]);
+
+  const name = displayName ?? username;
+  const saved = isSaved(lists, name);
+  const reload = () => setReloadCount((count) => count + 1);
 
   async function update() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });
     try {
-      await updatePlayer(username); // writes the fresh player into the cache
-      await getGains(username, "week", true);
+      await updatePlayer(username);
+      await getWeeklyGains(username, true);
       player.revalidate();
       gains.revalidate();
       toast.style = Toast.Style.Success;
@@ -91,27 +86,10 @@ function PlayerGrid({ username }: { username: string }) {
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't update player";
-      toast.message =
-        error instanceof HttpError && error.status === 429
-          ? "Wise Old Man limits how often players can be updated. Try again later."
-          : error instanceof HttpError && error.status === 400
-            ? "That player wasn't found on the official hiscores."
-            : String(error);
+      toast.message = updateErrorMessage(error);
     }
   }
 
-  const reload = () => setReloadKey((k) => k + 1);
-
-  // Remember players that load, under their own capitalization, for the picker's Recent section.
-  const displayName = player.data?.displayName;
-  useEffect(() => {
-    if (displayName) void recordRecent(displayName);
-  }, [displayName]);
-
-  const name = displayName ?? username;
-  const saved = isSaved(lists, name);
-
-  // Shared by every tile and profile page.
   const actions = (
     <>
       <ActionPanel.Section>
@@ -150,11 +128,11 @@ function PlayerGrid({ username }: { username: string }) {
     </>
   );
 
-  const sections = player.data?.latestSnapshot ? buildSections(player.data, gains.data, actions) : undefined;
-  const allTiles = sections ? Object.values(sections).flat() : [];
-  const sprites = usePixelSprites(allTiles.flatMap((tile) => (tile.sprite ? [tile.sprite] : [])));
+  const sections = player.data?.latestSnapshot ? buildSections(player.data, gains.data, actions) : [];
+  const tiles = sections.flatMap((section) => section.tiles);
+  const sprites = usePixelSprites(tiles.flatMap((tile) => (tile.sprite ? [tile.sprite] : [])));
 
-  if (!sections) {
+  if (sections.length === 0) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
     return (
       <Grid isLoading={player.isLoading}>
@@ -184,72 +162,74 @@ function PlayerGrid({ username }: { username: string }) {
     );
   }
 
-  const shown = (key: Category) => category === "all" || category === key;
-
   return (
     <Grid
       columns={columns}
       inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
-      navigationTitle={player.data!.displayName}
+      navigationTitle={name}
       searchBarPlaceholder="Filter skills, bosses and activities..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
-          {(Object.keys(CATEGORIES) as Category[]).map((key) => (
-            <Grid.Dropdown.Item key={key} value={key} title={CATEGORIES[key]} />
+          {Object.entries(CATEGORIES).map(([key, title]) => (
+            <Grid.Dropdown.Item key={key} value={key} title={title} />
           ))}
         </Grid.Dropdown>
       }
     >
-      {category === "all" && (
-        <TileSection title="Overview" tiles={sections.overview} sprites={sprites} actions={actions} />
-      )}
-      {shown("skills") && <TileSection title="Skills" tiles={sections.skills} sprites={sprites} actions={actions} />}
-      {shown("bosses") && (
-        <TileSection
-          title="Bosses"
-          subtitle={sections.bosses.length ? `${sections.bosses.length} killed` : "None killed yet"}
-          tiles={sections.bosses}
-          sprites={sprites}
-          actions={actions}
-        />
-      )}
-      {shown("activities") && (
-        <TileSection title="Activities" tiles={sections.activities} sprites={sprites} actions={actions} />
-      )}
+      {sections
+        .filter((section) => category === "all" || section.category === category)
+        .map((section) => (
+          <Grid.Section key={section.title} title={section.title} subtitle={section.subtitle}>
+            {section.tiles.map((tile) => (
+              <Grid.Item
+                key={tile.id}
+                title={tile.title}
+                subtitle={tile.subtitle}
+                content={tile.sprite ? { source: sprites[tile.sprite.key] ?? PLACEHOLDER } : (tile.icon ?? Icon.Circle)}
+                accessory={tile.accessory}
+                actions={
+                  <ActionPanel>
+                    <Action.Push title="Show Profile" icon={Icon.Sidebar} target={tile.profile} />
+                    {actions}
+                  </ActionPanel>
+                }
+              />
+            ))}
+          </Grid.Section>
+        ))}
     </Grid>
   );
 }
 
-/** Saved and recently viewed players; typing a name offers to look it up. */
 function PlayerPicker() {
   const [searchText, setSearchText] = useState("");
   const { lists, isLoading } = usePlayerLists();
   const typed = searchText.trim();
-  const matches = (n: string) => n.toLowerCase().includes(typed.toLowerCase());
+  const matches = (name: string) => name.toLowerCase().includes(typed.toLowerCase());
 
   const saved = (lists?.saved ?? []).filter(matches);
   const recent = (lists?.recent ?? []).filter((p) => matches(p.name) && !isSaved(lists, p.name));
-  const exact = [...saved, ...recent.map((p) => p.name)].some((n) => n.toLowerCase() === typed.toLowerCase());
+  const listed = [...saved, ...recent.map((p) => p.name)].some((name) => name.toLowerCase() === typed.toLowerCase());
 
   const playerItem = (name: string, accessory?: List.Item.Accessory) => {
-    const isPlayerSaved = isSaved(lists, name);
+    const playerSaved = isSaved(lists, name);
     return (
       <List.Item
         key={name}
         title={name}
-        icon={isPlayerSaved ? { source: Icon.Star, tintColor: Color.Yellow } : Icon.Person}
-        accessories={accessory ? [accessory] : undefined}
+        icon={playerSaved ? { source: Icon.Star, tintColor: Color.Yellow } : Icon.Person}
+        accessories={accessory && [accessory]}
         actions={
           <ActionPanel>
             <Action.Push title="Look up Player" icon={Icon.MagnifyingGlass} target={<PlayerGrid username={name} />} />
             <Action
-              title={isPlayerSaved ? "Remove from Saved Players" : "Save Player"}
-              icon={isPlayerSaved ? Icon.StarDisabled : Icon.Star}
+              title={playerSaved ? "Remove from Saved Players" : "Save Player"}
+              icon={playerSaved ? Icon.StarDisabled : Icon.Star}
               shortcut={Keyboard.Shortcut.Common.Pin}
               onAction={() => toggleSavedWithToast(name)}
             />
-            {!isPlayerSaved && (
+            {!playerSaved && (
               <Action
                 title="Remove from Recent"
                 icon={Icon.XMarkCircle}
@@ -274,7 +254,7 @@ function PlayerPicker() {
       searchBarPlaceholder="Type a username, or pick a player below..."
       navigationTitle="Look up OSRS Player"
     >
-      {typed && !exact && (
+      {typed && !listed && (
         <List.Section title="Look Up">
           <List.Item
             title={typed}
@@ -308,57 +288,9 @@ function PlayerPicker() {
   );
 }
 
-async function toggleSavedWithToast(name: string) {
-  const nowSaved = await toggleSaved(name);
-  await showToast({
-    style: Toast.Style.Success,
-    title: nowSaved ? "Player saved" : "Removed from saved players",
-    message: name,
-  });
-}
-
-function TileSection({
-  title,
-  subtitle,
-  tiles,
-  sprites,
-  actions,
-}: {
-  title: string;
-  subtitle?: string;
-  tiles: Tile[];
-  sprites: Record<string, string | null>;
-  actions: ReactNode;
-}) {
-  return (
-    <Grid.Section title={title} subtitle={subtitle}>
-      {tiles.map((tile) => (
-        <Grid.Item
-          key={tile.id}
-          title={tile.title}
-          subtitle={tile.subtitle}
-          content={tile.sprite ? { source: sprites[tile.sprite.key] ?? PLACEHOLDER } : (tile.icon ?? Icon.Circle)}
-          accessory={tile.accessory}
-          actions={
-            <ActionPanel>
-              <ActionPanel.Section>
-                <Action.Push title="Show Profile" icon={Icon.Sidebar} target={tile.profile} />
-              </ActionPanel.Section>
-              {actions}
-            </ActionPanel>
-          }
-        />
-      ))}
-    </Grid.Section>
-  );
-}
-
-/** The tiles for each section; every profile page gets the grid's shared actions. */
-function buildSections(player: Player, gains: PlayerGains | undefined, actions: ReactNode) {
+function buildSections(player: Player, gains: PlayerGains | undefined, actions: ReactNode): Section[] {
   const data = player.latestSnapshot!.data;
-  const week = gains?.data;
   const playerProfile = <PlayerProfile player={player} gains={gains} actions={actions} />;
-  const collections = data.activities.collections_logged?.score ?? -1;
   const badge = accountBadgeUrl(player.type);
 
   const overview: Tile[] = [
@@ -376,7 +308,7 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
       title: "Total Level",
       subtitle: formatNumber(data.skills.overall.level),
       sprite: { key: "skill-overall", url: skillIconUrl("overall") },
-      accessory: weeklyAccessory(week?.skills.overall?.experience.gained, "XP"),
+      accessory: weeklyAccessory(gains?.skills.overall?.experience.gained, "XP"),
       profile: playerProfile,
     },
     {
@@ -395,7 +327,7 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
       title: skillName(skill.metric),
       subtitle: String(skill.level),
       sprite: { key: `skill-${skill.metric}`, url: skillIconUrl(skill.metric) },
-      accessory: weeklyAccessory(week?.skills[skill.metric]?.experience.gained, "XP"),
+      accessory: weeklyAccessory(gains?.skills[skill.metric]?.experience.gained, "XP"),
       profile: <SkillProfile skill={skill} gains={gains} actions={actions} />,
     }));
 
@@ -409,8 +341,8 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
         title: metricName(boss.metric),
         subtitle: `${formatNumber(boss.kills)} kc`,
         sprite,
-        accessory: weeklyAccessory(week?.bosses[boss.metric]?.kills.gained, "kills"),
-        profile: <MetricProfile value={boss} gains={gains} icon={sprite} actions={actions} />,
+        accessory: weeklyAccessory(gains?.bosses[boss.metric]?.kills.gained, "kills"),
+        profile: <MetricProfile value={boss} icon={sprite} gains={gains} actions={actions} />,
       };
     });
 
@@ -423,26 +355,31 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
         title: metricName(activity.metric),
         subtitle: formatNumber(activity.score),
         sprite,
-        accessory: weeklyAccessory(week?.activities[activity.metric]?.score.gained, "gained"),
-        profile: <MetricProfile value={activity} gains={gains} icon={sprite} actions={actions} />,
+        accessory: weeklyAccessory(gains?.activities[activity.metric]?.score.gained, "gained"),
+        profile: <MetricProfile value={activity} icon={sprite} gains={gains} actions={actions} />,
       };
     });
 
-  // Shown in the overview as a tile too, since it's one of the headline numbers.
-  if (collections >= 0) {
-    const logged = activities.find((tile) => tile.id === "collections_logged");
-    if (logged) overview.push({ ...logged, id: "overview-collections" });
-  }
+  const collections = activities.find((tile) => tile.id === "collections_logged");
+  if (collections) overview.push({ ...collections, id: "overview-collections" });
 
-  return { overview, skills, bosses, activities };
+  return [
+    { title: "Overview", category: "all", tiles: overview },
+    { title: "Skills", category: "skills", tiles: skills },
+    {
+      title: "Bosses",
+      subtitle: bosses.length ? `${bosses.length} killed` : "None killed yet",
+      category: "bosses",
+      tiles: bosses,
+    },
+    { title: "Activities", category: "activities", tiles: activities },
+  ];
 }
 
-/** A boss or activity icon from Wise Old Man, upscaled and cached on disk like the other sprites. */
 function metricSprite(metric: string): SpriteSource {
   return { key: `metric-${metric}`, url: metricIconUrl(metric) };
 }
 
-/** A small green arrow in the tile's corner when something was gained this week, with the amount on hover. */
 function weeklyAccessory(gained: number | undefined, unit: string): Grid.Item.Accessory | undefined {
   if (!gained || gained <= 0) return undefined;
   return {
@@ -451,6 +388,19 @@ function weeklyAccessory(gained: number | undefined, unit: string): Grid.Item.Ac
   };
 }
 
-function capitalize(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
+async function toggleSavedWithToast(name: string) {
+  const nowSaved = await toggleSaved(name);
+  await showToast({
+    style: Toast.Style.Success,
+    title: nowSaved ? "Player saved" : "Removed from saved players",
+    message: name,
+  });
+}
+
+function updateErrorMessage(error: unknown): string {
+  if (error instanceof HttpError && error.status === 429) {
+    return "Wise Old Man limits how often players can be updated. Try again later.";
+  }
+  if (error instanceof HttpError && error.status === 400) return "That player wasn't found on the official hiscores.";
+  return String(error);
 }

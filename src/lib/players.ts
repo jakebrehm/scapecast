@@ -1,75 +1,66 @@
 import { LocalStorage } from "@raycast/api";
 import { useEffect, useState } from "react";
 
-/**
- * Saved and recently viewed players, in Raycast's LocalStorage. Kept in one module-level store so every open view
- * (the picker and any player grids pushed on top of it) sees changes straight away.
- */
-
-export type RecentPlayer = { name: string; viewedAt: number };
-export type PlayerLists = { saved: string[]; recent: RecentPlayer[] };
+type PlayerLists = { saved: string[]; recent: { name: string; viewedAt: number }[] };
 
 const STORAGE_KEY = "player-lists";
 const MAX_RECENT = 15;
 
+// Shared by every open view, so the picker and the player grids pushed on top of it stay in sync.
 let current: PlayerLists | undefined;
 const listeners = new Set<(lists: PlayerLists) => void>();
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 async function load(): Promise<PlayerLists> {
   if (!current) {
-    const raw = await LocalStorage.getItem<string>(STORAGE_KEY);
-    try {
-      current = raw ? (JSON.parse(raw) as PlayerLists) : { saved: [], recent: [] };
-    } catch {
-      current = { saved: [], recent: [] };
-    }
+    const stored = await LocalStorage.getItem<string>(STORAGE_KEY);
+    current = stored ? (JSON.parse(stored) as PlayerLists) : { saved: [], recent: [] };
   }
   return current;
 }
 
-async function change(update: (lists: PlayerLists) => PlayerLists): Promise<void> {
-  const next = update(await load());
-  current = next;
-  await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  listeners.forEach((listener) => listener(next));
+async function update(change: (lists: PlayerLists) => PlayerLists): Promise<void> {
+  current = change(await load());
+  await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  listeners.forEach((listener) => listener(current!));
 }
 
-/** Move a player to the top of the recent list (by display name, so it keeps the player's own capitalization). */
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+export function isSaved(lists: PlayerLists | undefined, name: string): boolean {
+  return lists?.saved.some((saved) => sameName(saved, name)) ?? false;
+}
+
 export function recordRecent(name: string): Promise<void> {
-  return change((lists) => ({
+  return update((lists) => ({
     ...lists,
-    recent: [{ name, viewedAt: Date.now() }, ...lists.recent.filter((p) => !same(p.name, name))].slice(0, MAX_RECENT),
+    recent: [{ name, viewedAt: Date.now() }, ...lists.recent.filter((p) => !sameName(p.name, name))].slice(
+      0,
+      MAX_RECENT,
+    ),
   }));
 }
 
 export function removeRecent(name: string): Promise<void> {
-  return change((lists) => ({ ...lists, recent: lists.recent.filter((p) => !same(p.name, name)) }));
+  return update((lists) => ({ ...lists, recent: lists.recent.filter((p) => !sameName(p.name, name)) }));
 }
 
-/** Save a player, or unsave them if they're already saved. Returns whether they're saved now. */
 export async function toggleSaved(name: string): Promise<boolean> {
-  const isSaved = (await load()).saved.some((n) => same(n, name));
-  await change((lists) => ({
+  const wasSaved = isSaved(await load(), name);
+  await update((lists) => ({
     ...lists,
-    saved: isSaved ? lists.saved.filter((n) => !same(n, name)) : [...lists.saved, name],
+    saved: wasSaved ? lists.saved.filter((saved) => !sameName(saved, name)) : [...lists.saved, name],
   }));
-  return !isSaved;
+  return !wasSaved;
 }
 
-export function isSaved(lists: PlayerLists | undefined, name: string): boolean {
-  return lists?.saved.some((n) => same(n, name)) ?? false;
-}
-
-export function usePlayerLists(): { lists: PlayerLists | undefined; isLoading: boolean } {
-  const [lists, setLists] = useState<PlayerLists | undefined>(current);
+export function usePlayerLists() {
+  const [lists, setLists] = useState(current);
   useEffect(() => {
-    void load().then(setLists);
+    load().then(setLists);
     listeners.add(setLists);
     return () => {
       listeners.delete(setLists);
     };
   }, []);
-  return { lists, isLoading: lists == null };
+  return { lists, isLoading: !lists };
 }

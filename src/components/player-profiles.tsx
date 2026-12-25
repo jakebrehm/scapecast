@@ -1,17 +1,20 @@
 import { Color, Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ReactNode } from "react";
-import { formatNumber, timeAgo } from "../lib/format";
+import { capitalize, formatNumber, timeAgo } from "../lib/format";
 import { levelProgress, metricName, progressBar, skillIconUrl, skillName } from "../lib/skills";
 import { getPixelSprite, spriteMarkdown } from "../lib/sprites";
-import { ActivityValue, BossValue, Player, PlayerGains, playerProfileUrl, SkillValue } from "../lib/wom";
-
-/**
- * Profile pages pushed from the player grid, laid out like the GE item profile: the headline on the left, and the
- * details in the metadata sidebar on the right.
- */
-
-type Delta = { gained: number; start: number; end: number };
+import { SpriteSource } from "../lib/use-sprites";
+import {
+  ActivityValue,
+  BossValue,
+  Delta,
+  Player,
+  PlayerGains,
+  playerProfileUrl,
+  SkillValue,
+  weeklySummary,
+} from "../lib/wom";
 
 const ACCOUNT_TYPES: Record<Player["type"], string> = {
   unknown: "Unknown",
@@ -31,34 +34,23 @@ const BUILDS: Record<Player["build"], string> = {
   f2p_lvl3: "Free-to-play level 3",
 };
 
-// ---------- Player ----------
+type ProfileProps = { gains?: PlayerGains; actions: ReactNode };
 
-export function PlayerProfile({ player, gains, actions }: { player: Player; gains?: PlayerGains; actions: ReactNode }) {
+export function PlayerProfile({ player, gains, actions }: ProfileProps & { player: Player }) {
   const data = player.latestSnapshot!.data;
   const overall = data.skills.overall;
-  const week = gains?.data;
   const collections = data.activities.collections_logged?.score ?? -1;
+  const week = weeklySummary(gains);
 
   let weekSection = "_No changes recorded this week._";
-  if (week) {
-    const xp = week.skills.overall?.experience.gained ?? 0;
-    const kills = Object.values(week.bosses).reduce((sum, b) => sum + Math.max(0, b.kills.gained), 0);
-    const top = Object.values(week.skills)
-      .filter((s) => s.metric !== "overall" && s.experience.gained > 0)
-      .sort((a, b) => b.experience.gained - a.experience.gained)
-      .slice(0, 5);
-    if (xp > 0 || kills > 0) {
-      weekSection = [
-        `**+${formatNumber(xp)} XP** · +${week.skills.overall?.level.gained ?? 0} levels · +${formatNumber(kills)} boss kills`,
-        top.length
-          ? table(
-              "Most trained",
-              top.map((s) => [skillName(s.metric), `+${formatNumber(s.experience.gained)} XP`]),
-            )
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+  if (week.xp > 0 || week.bossKills > 0) {
+    weekSection = `**+${formatNumber(week.xp)} XP** · +${week.levels} levels · +${formatNumber(week.bossKills)} boss kills`;
+    if (week.topSkills.length > 0) {
+      // Table rows must be on consecutive lines; a blank line ends the table.
+      const rows = week.topSkills
+        .slice(0, 5)
+        .map((s) => `| ${skillName(s.metric)} | +${formatNumber(s.experience.gained)} XP |`);
+      weekSection += "\n\n" + ["| Most trained | |", "| :-- | --: |", ...rows].join("\n");
     }
   }
 
@@ -121,19 +113,9 @@ export function PlayerProfile({ player, gains, actions }: { player: Player; gain
   );
 }
 
-// ---------- Skill ----------
-
-export function SkillProfile({
-  skill,
-  gains,
-  actions,
-}: {
-  skill: SkillValue;
-  gains?: PlayerGains;
-  actions: ReactNode;
-}) {
+export function SkillProfile({ skill, gains, actions }: ProfileProps & { skill: SkillValue }) {
   const { data: sprite } = usePromise(getPixelSprite, [`skill-${skill.metric}`, skillIconUrl(skill.metric)]);
-  const gained = gains?.data.skills[skill.metric];
+  const gained = gains?.skills[skill.metric];
   const name = skillName(skill.metric);
 
   const lines = [spriteMarkdown(sprite, name), `# ${name}`, `## Level ${skill.level}`];
@@ -171,29 +153,18 @@ export function SkillProfile({
   );
 }
 
-// ---------- Boss / activity ----------
-
 export function MetricProfile({
   value,
-  gains,
   icon,
+  gains,
   actions,
-}: {
-  value: BossValue | ActivityValue;
-  gains?: PlayerGains;
-  /** Sprite key and source image, when the metric has an icon. */
-  icon?: { key: string; url: string };
-  actions: ReactNode;
-}) {
-  const { data: sprite } = usePromise(
-    async (key?: string, url?: string) => (key && url ? getPixelSprite(key, url) : null),
-    [icon?.key, icon?.url],
-  );
-  const isBoss = "kills" in value;
+}: ProfileProps & { value: BossValue | ActivityValue; icon: SpriteSource }) {
+  const { data: sprite } = usePromise(getPixelSprite, [icon.key, icon.url]);
   const name = metricName(value.metric);
-  const gained = isBoss ? gains?.data.bosses[value.metric] : gains?.data.activities[value.metric];
+  const isBoss = "kills" in value;
   const amount = isBoss ? value.kills : value.score;
-  const amountGained = gained ? ("kills" in gained ? gained.kills.gained : gained.score.gained) : undefined;
+  const gained = isBoss ? gains?.bosses[value.metric] : gains?.activities[value.metric];
+  const amountGained = gained && ("kills" in gained ? gained.kills.gained : gained.score.gained);
 
   return (
     <Detail
@@ -218,23 +189,15 @@ export function MetricProfile({
   );
 }
 
-// ---------- Helpers ----------
-
-/** Rows must be on consecutive lines; a blank line would end the table. */
-function table(heading: string, rows: [string, string][]): string {
-  return [`| ${heading} | |`, "| :-- | --: |", ...rows.map(([label, value]) => `| ${label} | ${value} |`)].join("\n");
-}
-
-export function rank(value: number): string {
+function rank(value: number): string {
   return value > 0 ? `Rank ${formatNumber(value)}` : "Unranked";
 }
 
-/** A positive gain in green, otherwise a dash. */
 function gainText(value: number | undefined) {
   return value && value > 0 ? { value: `+${formatNumber(value)}`, color: Color.Green } : "—";
 }
 
-/** A lower rank number is better, so a falling rank is shown as an improvement. */
+// A lower rank number is better, so a falling rank is an improvement.
 function rankChange(delta: Delta | undefined) {
   if (!delta || delta.start <= 0 || delta.end <= 0 || delta.gained === 0) return "—";
   const places = formatNumber(Math.abs(delta.gained));
@@ -243,8 +206,4 @@ function rankChange(delta: Delta | undefined) {
 
 function formatHours(hours: number): string {
   return hours > 0 ? hours.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—";
-}
-
-function capitalize(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }

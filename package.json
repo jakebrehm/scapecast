@@ -237,17 +237,17 @@
     {
       "name": "get-player-stats",
       "title": "Get Player Stats",
-      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores and this week's gains from Wise Old Man. Works for the user's own account when no username is given."
+      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores and this week's gains from Wise Old Man. Works for the user's own account when no username is given. Reads Wise Old Man's latest data without updating it; lastUpdated says how fresh it is."
     },
     {
       "name": "search-wiki",
       "title": "Search Wiki",
-      "description": "Search the Old School RuneScape Wiki and get the best matching pages with their opening paragraphs."
+      "description": "Search the Old School RuneScape Wiki and get the best matching pages with their opening paragraphs. Use Read Wiki Page when the answer needs more than the opening."
     },
     {
       "name": "read-wiki-page",
       "title": "Read Wiki Page",
-      "description": "Read the full text of an Old School RuneScape Wiki article by its title."
+      "description": "Read the full text of an Old School RuneScape Wiki article by its title. Long articles are cut off."
     }
   ],
   "ai": {
