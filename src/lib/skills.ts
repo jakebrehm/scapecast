@@ -106,12 +106,12 @@ function capitalize(word: string): string {
 
 const WIKI_IMAGES = "https://oldschool.runescape.wiki/images";
 
-/** A wiki image for an activity, where there's a fitting one. Bosses don't have icons yet. */
-export function activityIconUrl(metric: string): string | undefined {
-  if (metric === "collections_logged") return `${WIKI_IMAGES}/Collection_log.png`;
-  if (metric === "clue_scrolls_all") return `${WIKI_IMAGES}/Clue_scroll.png`;
-  const tier = metric.match(/^clue_scrolls_(beginner|easy|medium|hard|elite|master)$/)?.[1];
-  return tier ? `${WIKI_IMAGES}/Clue_scroll_(${tier}).png` : undefined;
+/**
+ * Wise Old Man's icon for any metric (boss, activity or skill), named after the metric. These are the in-game
+ * hiscore sprites, from WOM's MIT-licensed site: https://github.com/wise-old-man/wise-old-man (app/public/img/metrics).
+ */
+export function metricIconUrl(metric: string): string {
+  return `https://wiseoldman.net/img/metrics/${metric}.png`;
 }
 
 export const COMBAT_ICON_URL = `${WIKI_IMAGES}/Combat_icon.png`;

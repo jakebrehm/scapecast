@@ -17,7 +17,7 @@ import { ReactNode, useState } from "react";
 import { MetricProfile, PlayerProfile, SkillProfile } from "./components/player-profiles";
 import { formatNumber } from "./lib/format";
 import { HttpError } from "./lib/http";
-import { accountBadgeUrl, activityIconUrl, COMBAT_ICON_URL, metricName, skillIconUrl, skillName } from "./lib/skills";
+import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
 import { getGains, getPlayer, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
 
@@ -289,26 +289,27 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
   const bosses: Tile[] = Object.values(data.bosses)
     .filter((boss) => boss.kills > 0)
     .sort((a, b) => b.kills - a.kills)
-    .map((boss) => ({
-      id: boss.metric,
-      title: metricName(boss.metric),
-      subtitle: `${formatNumber(boss.kills)} kc`,
-      icon: { source: Icon.Bolt, tintColor: Color.SecondaryText },
-      accessory: weeklyAccessory(week?.bosses[boss.metric]?.kills.gained, "kills"),
-      profile: <MetricProfile value={boss} gains={gains} actions={actions} />,
-    }));
+    .map((boss) => {
+      const sprite = metricSprite(boss.metric);
+      return {
+        id: boss.metric,
+        title: metricName(boss.metric),
+        subtitle: `${formatNumber(boss.kills)} kc`,
+        sprite,
+        accessory: weeklyAccessory(week?.bosses[boss.metric]?.kills.gained, "kills"),
+        profile: <MetricProfile value={boss} gains={gains} icon={sprite} actions={actions} />,
+      };
+    });
 
   const activities: Tile[] = Object.values(data.activities)
     .filter((activity) => activity.score > 0)
     .map((activity) => {
-      const iconUrl = activityIconUrl(activity.metric);
-      const sprite = iconUrl ? { key: `activity-${activity.metric}`, url: iconUrl } : undefined;
+      const sprite = metricSprite(activity.metric);
       return {
         id: activity.metric,
         title: metricName(activity.metric),
         subtitle: formatNumber(activity.score),
         sprite,
-        icon: { source: Icon.Trophy, tintColor: Color.SecondaryText },
         accessory: weeklyAccessory(week?.activities[activity.metric]?.score.gained, "gained"),
         profile: <MetricProfile value={activity} gains={gains} icon={sprite} actions={actions} />,
       };
@@ -321,6 +322,11 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
   }
 
   return { overview, skills, bosses, activities };
+}
+
+/** A boss or activity icon from Wise Old Man, upscaled and cached on disk like the other sprites. */
+function metricSprite(metric: string): SpriteSource {
+  return { key: `metric-${metric}`, url: metricIconUrl(metric) };
 }
 
 /** A small green arrow in the tile's corner when something was gained this week, with the amount on hover. */
