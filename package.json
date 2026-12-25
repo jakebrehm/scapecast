@@ -3,6 +3,20 @@
   "name": "scapecast",
   "title": "Scapecast",
   "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
+  "keywords": [
+    "osrs",
+    "runescape",
+    "old school runescape",
+    "old school",
+    "rs",
+    "grand exchange",
+    "ge",
+    "wiki",
+    "hiscores",
+    "wise old man",
+    "jagex",
+    "gielinor"
+  ],
   "icon": "icon.png",
   "author": "jakebrehm",
   "categories": [
@@ -23,13 +37,19 @@
     {
       "name": "search-grand-exchange",
       "title": "Search OSRS Grand Exchange",
-      "subtitle": "Scapecast",
+      "subtitle": "Old School RuneScape",
       "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
       "mode": "view",
       "keywords": [
+        "osrs",
+        "runescape",
         "ge",
+        "grand exchange",
         "price",
-        "osrs"
+        "prices",
+        "item",
+        "flipping",
+        "alch"
       ],
       "preferences": [
         {
@@ -67,19 +87,33 @@
     {
       "name": "search-wiki",
       "title": "Search OSRS Wiki",
-      "subtitle": "Scapecast",
+      "subtitle": "Old School RuneScape",
       "description": "Search the Old School RuneScape Wiki and open articles.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "osrs",
+        "runescape",
+        "wiki",
+        "guide",
+        "quest",
+        "boss",
+        "item"
+      ]
     },
     {
       "name": "lookup-player",
       "title": "Look up OSRS Player",
-      "subtitle": "Scapecast",
+      "subtitle": "Old School RuneScape",
       "description": "Show a player's skills, boss kills, activities and weekly gains from Wise Old Man.",
       "mode": "view",
       "keywords": [
+        "osrs",
+        "runescape",
         "stats",
         "hiscores",
+        "levels",
+        "xp",
+        "kc",
         "wise old man",
         "wom"
       ],
