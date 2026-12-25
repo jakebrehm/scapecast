@@ -7,9 +7,9 @@ import { apiFetch } from "./http";
 import { Item, itemIconUrl } from "./prices";
 
 /**
- * Crisp, enlarged item sprites.
+ * Crisp, enlarged pixel-art sprites: item inventory sprites, and other small wiki images such as skill icons.
  *
- * Raycast smooths images it scales up, which blurs pixel art. Instead, the inventory sprite is upscaled here with
+ * Raycast smooths images it scales up, which blurs pixel art. Instead, the source image is upscaled here with
  * nearest-neighbour by a whole-number factor, centred on a fixed-size square canvas, and saved to disk. Every
  * sprite (and the placeholder shown while one loads) is the same size, so the layout never shifts.
  * Each file is a few KB; the folder is capped at MAX_FILES, dropping the least recently viewed.
@@ -22,14 +22,22 @@ const MAX_FILES = 500;
 const SPRITE_DIR = join(environment.supportPath, "sprites");
 const PLACEHOLDER_PATH = join(environment.assetsPath, "sprite-placeholder.png");
 
-const inFlight = new Map<number, Promise<string | null>>();
+const inFlight = new Map<string, Promise<string | null>>();
 
 /** file:// URL of the enlarged sprite for an item, from disk if already made. Null if it can't be fetched. */
 export function getSprite(item: Item): Promise<string | null> {
-  let pending = inFlight.get(item.id);
+  return getPixelSprite(String(item.id), itemIconUrl(item));
+}
+
+/**
+ * file:// URL of an enlarged copy of any small pixel-art image, such as a skill icon, saved under `key`.
+ * Keys must be unique per image and safe as file names; item sprites use their numeric ID.
+ */
+export function getPixelSprite(key: string, sourceUrl: string): Promise<string | null> {
+  let pending = inFlight.get(key);
   if (!pending) {
-    pending = loadSprite(item).finally(() => inFlight.delete(item.id));
-    inFlight.set(item.id, pending);
+    pending = loadSprite(key, sourceUrl).finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
   }
   return pending;
 }
@@ -40,14 +48,14 @@ export function spriteMarkdown(url: string | null | undefined, alt: string): str
   return `![${alt.replace(/[[\]]/g, "")}](${source}?raycast-width=${DISPLAY_PX}&raycast-height=${DISPLAY_PX})`;
 }
 
-async function loadSprite(item: Item): Promise<string | null> {
-  const path = join(SPRITE_DIR, `${item.id}.png`);
+async function loadSprite(key: string, sourceUrl: string): Promise<string | null> {
+  const path = join(SPRITE_DIR, `${key}.png`);
   try {
     if (existsSync(path)) {
       const now = new Date();
       await utimes(path, now, now); // mark as recently used for pruning
     } else {
-      const source = Buffer.from(await (await apiFetch(itemIconUrl(item), { accept: "image/png" })).arrayBuffer());
+      const source = Buffer.from(await (await apiFetch(sourceUrl, { accept: "image/png" })).arrayBuffer());
       await mkdir(SPRITE_DIR, { recursive: true });
       // Write then rename, so a half-written file is never read.
       const tmp = `${path}.${process.pid}.tmp`;
@@ -57,7 +65,7 @@ async function loadSprite(item: Item): Promise<string | null> {
     }
     return fileUrl(path);
   } catch (error) {
-    console.warn(`Could not load sprite for ${item.name}:`, error);
+    console.warn(`Could not load sprite ${key} from ${sourceUrl}:`, error);
     return null;
   }
 }

@@ -74,6 +74,21 @@
           "required": false,
           "title": "Default Username",
           "description": "Looked up when you don't type a username, e.g. your own account."
+        },
+        {
+          "name": "columns",
+          "type": "dropdown",
+          "required": false,
+          "title": "Columns",
+          "description": "How many tiles to show per row.",
+          "default": "6",
+          "data": [
+            { "title": "4", "value": "4" },
+            { "title": "5", "value": "5" },
+            { "title": "6", "value": "6" },
+            { "title": "7", "value": "7" },
+            { "title": "8", "value": "8" }
+          ]
         }
       ]
     }

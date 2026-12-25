@@ -103,3 +103,21 @@ export function metricName(metric: string): string {
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
+
+const WIKI_IMAGES = "https://oldschool.runescape.wiki/images";
+
+/** A wiki image for an activity, where there's a fitting one. Bosses don't have icons yet. */
+export function activityIconUrl(metric: string): string | undefined {
+  if (metric === "collections_logged") return `${WIKI_IMAGES}/Collection_log.png`;
+  if (metric === "clue_scrolls_all") return `${WIKI_IMAGES}/Clue_scroll.png`;
+  const tier = metric.match(/^clue_scrolls_(beginner|easy|medium|hard|elite|master)$/)?.[1];
+  return tier ? `${WIKI_IMAGES}/Clue_scroll_(${tier}).png` : undefined;
+}
+
+export const COMBAT_ICON_URL = `${WIKI_IMAGES}/Combat_icon.png`;
+
+/** The wiki's chat badge for ironman account types. */
+export function accountBadgeUrl(type: string): string | undefined {
+  const badge = { ironman: "Ironman", hardcore: "Hardcore_ironman", ultimate: "Ultimate_ironman" }[type];
+  return badge ? `${WIKI_IMAGES}/${badge}_chat_badge.png` : undefined;
+}

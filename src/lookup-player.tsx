@@ -3,38 +3,58 @@ import {
   ActionPanel,
   Color,
   getPreferenceValues,
+  Grid,
   Icon,
   Image,
   Keyboard,
   LaunchProps,
-  List,
   openCommandPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
-import { formatNumber, timeAgo } from "./lib/format";
+import { ReactNode, useState } from "react";
+import { MetricProfile, PlayerProfile, SkillProfile } from "./components/player-profiles";
+import { formatNumber } from "./lib/format";
 import { HttpError } from "./lib/http";
-import { levelProgress, metricName, progressBar, skillIconUrl, skillName } from "./lib/skills";
-import {
-  ActivityValue,
-  BossValue,
-  getGains,
-  getPlayer,
-  Player,
-  PlayerGains,
-  playerProfileUrl,
-  SkillValue,
-  updatePlayer,
-} from "./lib/wom";
+import { accountBadgeUrl, activityIconUrl, COMBAT_ICON_URL, metricName, skillIconUrl, skillName } from "./lib/skills";
+import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
+import { getGains, getPlayer, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
 
 type Props = LaunchProps<{ arguments: Arguments.LookupPlayer }>;
 
+type Category = "all" | "skills" | "bosses" | "activities";
+const CATEGORIES: Record<Category, string> = {
+  all: "Everything",
+  skills: "Skills",
+  bosses: "Bosses",
+  activities: "Activities",
+};
+
+const PLACEHOLDER = "sprite-placeholder.png";
+
+/** One tile of the grid, and the profile page it opens. */
+type Tile = {
+  id: string;
+  title: string;
+  subtitle: string;
+  /** Pixel-art image to upscale, or a vector icon for tiles without one. */
+  sprite?: SpriteSource;
+  icon?: Image.ImageLike;
+  /** Shown in the tile's corner, e.g. a green arrow for XP gained this week. */
+  accessory?: Grid.Item.Accessory;
+  profile: ReactNode;
+};
+
+/**
+ * A player's hiscores as a grid, like the in-game skills tab: an overview, then skills, bosses and activities.
+ * Enter opens a profile page for the tile.
+ */
 export default function LookUpPlayer(props: Props) {
-  const { defaultUsername } = getPreferenceValues<Preferences.LookupPlayer>();
-  const username = (props.arguments.username || defaultUsername || "").trim();
-  const [showingDetail, setShowingDetail] = useState(true);
+  const preferences = getPreferenceValues<Preferences.LookupPlayer>();
+  const username = (props.arguments.username || preferences.defaultUsername || "").trim();
+  const columns = Number(preferences.columns) || 6;
+  const [category, setCategory] = useState<Category>("all");
   // Bumping this re-runs the fetches with force = true, bypassing the cache.
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -68,7 +88,10 @@ export default function LookUpPlayer(props: Props) {
     }
   }
 
-  const commonActions = (
+  const reload = () => setReloadKey((k) => k + 1);
+
+  // Shared by every tile and profile page.
+  const actions = (
     <>
       <ActionPanel.Section>
         <Action
@@ -85,25 +108,23 @@ export default function LookUpPlayer(props: Props) {
       </ActionPanel.Section>
       <ActionPanel.Section>
         <Action
-          title={showingDetail ? "Hide Details" : "Show Details"}
-          icon={Icon.Sidebar}
-          shortcut={{ modifiers: ["cmd"], key: "d" }}
-          onAction={() => setShowingDetail((s) => !s)}
-        />
-        <Action
           title="Reload"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => setReloadKey((k) => k + 1)}
+          onAction={reload}
         />
       </ActionPanel.Section>
     </>
   );
 
+  const sections = player.data?.latestSnapshot ? buildSections(player.data, gains.data, actions) : undefined;
+  const allTiles = sections ? Object.values(sections).flat() : [];
+  const sprites = usePixelSprites(allTiles.flatMap((tile) => (tile.sprite ? [tile.sprite] : [])));
+
   if (!username) {
     return (
-      <List>
-        <List.EmptyView
+      <Grid>
+        <Grid.EmptyView
           icon={Icon.Person}
           title="Which player?"
           description="Type a username after the command name, or set a default username in the command's settings."
@@ -113,17 +134,16 @@ export default function LookUpPlayer(props: Props) {
             </ActionPanel>
           }
         />
-      </List>
+      </Grid>
     );
   }
 
-  const data = player.data?.latestSnapshot?.data;
-  if (!player.data || !data) {
+  if (!sections) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
     return (
-      <List isLoading={player.isLoading}>
+      <Grid isLoading={player.isLoading}>
         {!player.isLoading && (
-          <List.EmptyView
+          <Grid.EmptyView
             icon={notTracked ? Icon.MagnifyingGlass : Icon.Warning}
             title={notTracked ? `${username} isn't tracked on Wise Old Man yet` : "Couldn't load player"}
             description={
@@ -138,268 +158,178 @@ export default function LookUpPlayer(props: Props) {
                   icon={Icon.Download}
                   onAction={update}
                 />
-                <Action title="Reload" icon={Icon.ArrowClockwise} onAction={() => setReloadKey((k) => k + 1)} />
+                <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
               </ActionPanel>
             }
           />
         )}
-      </List>
+      </Grid>
     );
   }
 
-  const p = player.data;
-  const skills = Object.values(data.skills).filter((s) => s.metric !== "overall");
-  const bosses = Object.values(data.bosses)
-    .filter((b) => b.kills > 0)
-    .sort((a, b) => b.kills - a.kills);
-  const activities = Object.values(data.activities).filter((a) => a.score > 0);
-  const weekGains = gains.data?.data;
+  const shown = (key: Category) => category === "all" || category === key;
 
   return (
-    <List
+    <Grid
+      columns={columns}
+      inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
-      isShowingDetail={showingDetail}
-      navigationTitle={p.displayName}
+      navigationTitle={player.data!.displayName}
       searchBarPlaceholder="Filter skills, bosses and activities..."
+      searchBarAccessory={
+        <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
+          {(Object.keys(CATEGORIES) as Category[]).map((key) => (
+            <Grid.Dropdown.Item key={key} value={key} title={CATEGORIES[key]} />
+          ))}
+        </Grid.Dropdown>
+      }
     >
-      <List.Section title="Player">
-        <List.Item
-          title={p.displayName}
-          icon={accountIcon(p)}
-          accessories={showingDetail ? undefined : [{ text: `Total ${formatNumber(data.skills.overall.level)}` }]}
-          detail={<List.Item.Detail markdown={overviewMarkdown(p, gains.data)} />}
-          actions={<ActionPanel>{commonActions}</ActionPanel>}
+      {category === "all" && (
+        <TileSection title="Overview" tiles={sections.overview} sprites={sprites} actions={actions} />
+      )}
+      {shown("skills") && <TileSection title="Skills" tiles={sections.skills} sprites={sprites} actions={actions} />}
+      {shown("bosses") && (
+        <TileSection
+          title="Bosses"
+          subtitle={sections.bosses.length ? `${sections.bosses.length} killed` : "None killed yet"}
+          tiles={sections.bosses}
+          sprites={sprites}
+          actions={actions}
         />
-      </List.Section>
-
-      <List.Section title="Skills">
-        {skills.map((skill) => {
-          const gained = weekGains?.skills[skill.metric]?.experience.gained ?? 0;
-          return (
-            <List.Item
-              key={skill.metric}
-              title={skillName(skill.metric)}
-              icon={skillIconUrl(skill.metric)}
-              accessories={[
-                ...(!showingDetail && gained > 0
-                  ? [{ text: { value: `+${compact(gained)} xp`, color: Color.Green }, tooltip: "Gained this week" }]
-                  : []),
-                { text: String(skill.level) },
-              ]}
-              detail={<List.Item.Detail markdown={skillMarkdown(skill, gains.data)} />}
-              actions={
-                <ActionPanel>
-                  <ActionPanel.Section>
-                    <Action.OpenInBrowser
-                      title="Open Skill on Wiki"
-                      url={`https://oldschool.runescape.wiki/w/${skillName(skill.metric)}`}
-                    />
-                    <Action.CopyToClipboard title="Copy XP" content={String(Math.max(0, skill.experience))} />
-                  </ActionPanel.Section>
-                  {commonActions}
-                </ActionPanel>
-              }
-            />
-          );
-        })}
-      </List.Section>
-
-      {bosses.length > 0 && (
-        <List.Section title="Bosses" subtitle={`${bosses.length} killed`}>
-          {bosses.map((boss) => (
-            <List.Item
-              key={boss.metric}
-              title={metricName(boss.metric)}
-              icon={Icon.Bolt}
-              accessories={[{ text: formatNumber(boss.kills), tooltip: "Kill count" }]}
-              detail={<List.Item.Detail markdown={bossMarkdown(boss, gains.data)} />}
-              actions={<ActionPanel>{commonActions}</ActionPanel>}
-            />
-          ))}
-        </List.Section>
       )}
-
-      {activities.length > 0 && (
-        <List.Section title="Activities">
-          {activities.map((activity) => (
-            <List.Item
-              key={activity.metric}
-              title={metricName(activity.metric)}
-              icon={activityIcon(activity.metric)}
-              accessories={[{ text: formatNumber(activity.score) }]}
-              detail={<List.Item.Detail markdown={activityMarkdown(activity, gains.data)} />}
-              actions={<ActionPanel>{commonActions}</ActionPanel>}
-            />
-          ))}
-        </List.Section>
+      {shown("activities") && (
+        <TileSection title="Activities" tiles={sections.activities} sprites={sprites} actions={actions} />
       )}
-    </List>
+    </Grid>
   );
 }
 
-// ---------- Detail markdown ----------
+function TileSection({
+  title,
+  subtitle,
+  tiles,
+  sprites,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  tiles: Tile[];
+  sprites: Record<string, string | null>;
+  actions: ReactNode;
+}) {
+  return (
+    <Grid.Section title={title} subtitle={subtitle}>
+      {tiles.map((tile) => (
+        <Grid.Item
+          key={tile.id}
+          title={tile.title}
+          subtitle={tile.subtitle}
+          content={tile.sprite ? { source: sprites[tile.sprite.key] ?? PLACEHOLDER } : (tile.icon ?? Icon.Circle)}
+          accessory={tile.accessory}
+          actions={
+            <ActionPanel>
+              <ActionPanel.Section>
+                <Action.Push title="Show Profile" icon={Icon.Sidebar} target={tile.profile} />
+              </ActionPanel.Section>
+              {actions}
+            </ActionPanel>
+          }
+        />
+      ))}
+    </Grid.Section>
+  );
+}
 
-const ACCOUNT_TYPES: Record<Player["type"], string> = {
-  unknown: "Unknown account type",
-  regular: "Regular",
-  ironman: "Ironman",
-  hardcore: "Hardcore Ironman",
-  ultimate: "Ultimate Ironman",
-};
-
-const BUILDS: Record<Player["build"], string> = {
-  main: "Main",
-  f2p: "Free-to-play",
-  lvl3: "Level 3",
-  zerker: "Zerker",
-  def1: "1 Defence pure",
-  hp10: "10 Hitpoints pure",
-  f2p_lvl3: "Free-to-play level 3",
-};
-
-function overviewMarkdown(p: Player, gains: PlayerGains | undefined): string {
-  const data = p.latestSnapshot!.data;
-  const overall = data.skills.overall;
+/** The tiles for each section; every profile page gets the grid's shared actions. */
+function buildSections(player: Player, gains: PlayerGains | undefined, actions: ReactNode) {
+  const data = player.latestSnapshot!.data;
   const week = gains?.data;
-  const updated = p.updatedAt ? timeAgo(Date.parse(p.updatedAt) / 1000) : "never";
-  const status = p.status === "active" ? "" : ` · **${capitalize(p.status)}**`;
-
-  let weekTable = "_No changes recorded this week._";
-  if (week) {
-    const xp = week.skills.overall?.experience.gained ?? 0;
-    const levels = week.skills.overall?.level.gained ?? 0;
-    const top = Object.values(week.skills)
-      .filter((s) => s.metric !== "overall" && s.experience.gained > 0)
-      .sort((a, b) => b.experience.gained - a.experience.gained)
-      .slice(0, 3)
-      .map((s) => `${skillName(s.metric)} (+${compact(s.experience.gained)})`)
-      .join(", ");
-    const kills = Object.values(week.bosses).reduce((sum, b) => sum + Math.max(0, b.kills.gained), 0);
-    if (xp > 0 || kills > 0) {
-      weekTable = table("This week", [
-        ["XP gained", `+${formatNumber(xp)}`],
-        ["Levels gained", `+${levels}`],
-        ["Most trained", top || "—"],
-        ["Boss kills", `+${formatNumber(kills)}`],
-        ["Efficient hours gained", `+${(week.computed.ehp?.value.gained ?? 0).toFixed(1)}`],
-      ]);
-    }
-  }
-
+  const playerProfile = <PlayerProfile player={player} gains={gains} actions={actions} />;
   const collections = data.activities.collections_logged?.score ?? -1;
-  return [
-    `# ${p.displayName}`,
-    `## Total level ${formatNumber(overall.level)}  ·  Combat ${p.combatLevel}`,
-    `${ACCOUNT_TYPES[p.type]} · ${BUILDS[p.build]}${status} · Updated ${updated}`,
-    "---",
-    weekTable,
-    table("Account", [
-      ["Total XP", formatNumber(overall.experience)],
-      ["Overall rank", rank(overall.rank)],
-      ["Efficient hours played", `${formatNumber(Math.round(p.ehp))} (${rank(data.computed.ehp?.rank ?? -1)})`],
-      ["Efficient hours bossed", `${formatNumber(Math.round(p.ehb))} (${rank(data.computed.ehb?.rank ?? -1)})`],
-      ["Time to max", p.ttm > 0 ? `${formatNumber(Math.ceil(p.ttm))} efficient hours` : "Maxed"],
-      ["Collections logged", collections >= 0 ? formatNumber(collections) : "—"],
-      ["Tracked since", new Date(p.registeredAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })],
-    ]),
-  ].join("\n\n");
-}
+  const badge = accountBadgeUrl(player.type);
 
-function skillMarkdown(skill: SkillValue, gains: PlayerGains | undefined): string {
-  const gained = gains?.data.skills[skill.metric];
-  const lines = [`## ${skillName(skill.metric)}`, `# Level ${skill.level}`];
+  const overview: Tile[] = [
+    {
+      id: "player",
+      title: player.displayName,
+      subtitle:
+        player.type === "regular" ? "Profile" : player.type === "ultimate" ? "Ultimate" : capitalize(player.type),
+      sprite: badge ? { key: `badge-${player.type}`, url: badge } : undefined,
+      icon: { source: Icon.Person, tintColor: Color.SecondaryText },
+      profile: playerProfile,
+    },
+    {
+      id: "total",
+      title: "Total Level",
+      subtitle: formatNumber(data.skills.overall.level),
+      sprite: { key: "skill-overall", url: skillIconUrl("overall") },
+      accessory: weeklyAccessory(week?.skills.overall?.experience.gained, "XP"),
+      profile: playerProfile,
+    },
+    {
+      id: "combat",
+      title: "Combat Level",
+      subtitle: String(player.combatLevel),
+      sprite: { key: "icon-combat", url: COMBAT_ICON_URL },
+      profile: playerProfile,
+    },
+  ];
 
-  if (skill.experience < 0) {
-    lines.push("_Not ranked on the hiscores yet._");
-  } else {
-    lines.push(`${formatNumber(skill.experience)} XP · ${rank(skill.rank)}`);
-    const progress = levelProgress(skill.level, skill.experience);
-    lines.push(
-      `**${progress.target}:** ${(progress.fraction * 100).toFixed(1)}%`,
-      "`" + progressBar(progress.fraction) + "`",
-      progress.remaining > 0 ? `${formatNumber(progress.remaining)} XP to go` : "Complete",
-    );
+  const skills: Tile[] = Object.values(data.skills)
+    .filter((skill) => skill.metric !== "overall")
+    .map((skill) => ({
+      id: skill.metric,
+      title: skillName(skill.metric),
+      subtitle: String(skill.level),
+      sprite: { key: `skill-${skill.metric}`, url: skillIconUrl(skill.metric) },
+      accessory: weeklyAccessory(week?.skills[skill.metric]?.experience.gained, "XP"),
+      profile: <SkillProfile skill={skill} gains={gains} actions={actions} />,
+    }));
+
+  const bosses: Tile[] = Object.values(data.bosses)
+    .filter((boss) => boss.kills > 0)
+    .sort((a, b) => b.kills - a.kills)
+    .map((boss) => ({
+      id: boss.metric,
+      title: metricName(boss.metric),
+      subtitle: `${formatNumber(boss.kills)} kc`,
+      icon: { source: Icon.Bolt, tintColor: Color.SecondaryText },
+      accessory: weeklyAccessory(week?.bosses[boss.metric]?.kills.gained, "kills"),
+      profile: <MetricProfile value={boss} gains={gains} actions={actions} />,
+    }));
+
+  const activities: Tile[] = Object.values(data.activities)
+    .filter((activity) => activity.score > 0)
+    .map((activity) => {
+      const iconUrl = activityIconUrl(activity.metric);
+      const sprite = iconUrl ? { key: `activity-${activity.metric}`, url: iconUrl } : undefined;
+      return {
+        id: activity.metric,
+        title: metricName(activity.metric),
+        subtitle: formatNumber(activity.score),
+        sprite,
+        icon: { source: Icon.Trophy, tintColor: Color.SecondaryText },
+        accessory: weeklyAccessory(week?.activities[activity.metric]?.score.gained, "gained"),
+        profile: <MetricProfile value={activity} gains={gains} icon={sprite} actions={actions} />,
+      };
+    });
+
+  // Shown in the overview as a tile too, since it's one of the headline numbers.
+  if (collections >= 0) {
+    const logged = activities.find((tile) => tile.id === "collections_logged");
+    if (logged) overview.push({ ...logged, id: "overview-collections" });
   }
 
-  lines.push(
-    "---",
-    table("This week", [
-      ["XP gained", `+${formatNumber(gained?.experience.gained ?? 0)}`],
-      ["Levels gained", `+${gained?.level.gained ?? 0}`],
-      ["Rank change", rankChange(gained?.rank)],
-      ["Efficient hours", formatHours(skill.ehp)],
-    ]),
-  );
-  return lines.join("\n\n");
+  return { overview, skills, bosses, activities };
 }
 
-function bossMarkdown(boss: BossValue, gains: PlayerGains | undefined): string {
-  const gained = gains?.data.bosses[boss.metric];
-  return [
-    `## ${metricName(boss.metric)}`,
-    `# ${formatNumber(boss.kills)} kills`,
-    rank(boss.rank),
-    "---",
-    table("This week", [
-      ["Kills", `+${formatNumber(Math.max(0, gained?.kills.gained ?? 0))}`],
-      ["Rank change", rankChange(gained?.rank)],
-      ["Efficient hours bossed", formatHours(boss.ehb)],
-    ]),
-  ].join("\n\n");
-}
-
-function activityMarkdown(activity: ActivityValue, gains: PlayerGains | undefined): string {
-  const gained = gains?.data.activities[activity.metric];
-  return [
-    `## ${metricName(activity.metric)}`,
-    `# ${formatNumber(activity.score)}`,
-    rank(activity.rank),
-    "---",
-    table("This week", [
-      ["Gained", `+${formatNumber(Math.max(0, gained?.score.gained ?? 0))}`],
-      ["Rank change", rankChange(gained?.rank)],
-    ]),
-  ].join("\n\n");
-}
-
-// ---------- Helpers ----------
-
-function accountIcon(p: Player): Image.ImageLike {
-  const badge = { ironman: "Ironman", hardcore: "Hardcore_ironman", ultimate: "Ultimate_ironman" }[
-    p.type as "ironman" | "hardcore" | "ultimate"
-  ];
-  return badge ? `https://oldschool.runescape.wiki/images/${badge}_chat_badge.png` : Icon.Person;
-}
-
-function activityIcon(metric: string): Image.ImageLike {
-  if (metric.startsWith("clue_scrolls")) return Icon.Map;
-  if (metric === "collections_logged") return Icon.Book;
-  return Icon.Trophy;
-}
-
-/** Rows must be on consecutive lines; a blank line would end the table. */
-function table(heading: string, rows: [string, string][]): string {
-  return [`| ${heading} | |`, "| :-- | --: |", ...rows.map(([label, value]) => `| ${label} | ${value} |`)].join("\n");
-}
-
-function rank(value: number): string {
-  return value > 0 ? `Rank ${formatNumber(value)}` : "Unranked";
-}
-
-/** A lower rank number is better, so a falling rank is shown as an improvement. */
-function rankChange(delta: { gained: number; start: number; end: number } | undefined): string {
-  if (!delta || delta.start <= 0 || delta.end <= 0 || delta.gained === 0) return "—";
-  const places = formatNumber(Math.abs(delta.gained));
-  return delta.gained < 0 ? `▲ ${places}` : `▼ ${places}`;
-}
-
-function formatHours(hours: number): string {
-  return hours > 0 ? hours.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—";
-}
-
-/** Short number, e.g. 1.2M, 450K. */
-function compact(value: number): string {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+/** A small green arrow in the tile's corner when something was gained this week, with the amount on hover. */
+function weeklyAccessory(gained: number | undefined, unit: string): Grid.Item.Accessory | undefined {
+  if (!gained || gained <= 0) return undefined;
+  return {
+    icon: { source: Icon.ArrowUp, tintColor: Color.Green },
+    tooltip: `+${formatNumber(gained)} ${unit} this week`,
+  };
 }
 
 function capitalize(word: string): string {

@@ -1,29 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { Item } from "./prices";
-import { getSprite } from "./sprites";
+import { Item, itemIconUrl } from "./prices";
+import { getPixelSprite } from "./sprites";
 
-/** At most this many sprite downloads at once, to be gentle with the wiki when a page of new items appears. */
+/** At most this many sprite downloads at once, to be gentle with the wiki when a page of new images appears. */
 const CONCURRENCY = 4;
 
+export type SpriteSource = { key: string; url: string };
+
 /**
- * Enlarged sprites (file URLs) for a set of items, keyed by item id. Items appear in the result as their sprites
- * finish; already-made sprites come from disk almost instantly. Null means the sprite couldn't be made.
+ * Enlarged sprites (file URLs) for a set of images, keyed by sprite key. Entries appear in the result as their
+ * sprites finish; already-made sprites come from disk almost instantly. Null means the sprite couldn't be made.
  */
-export function useSprites(items: Item[]): Record<number, string | null> {
-  const [sprites, setSprites] = useState<Record<number, string | null>>({});
-  const known = useRef(new Set<number>());
-  const ids = items.map((item) => item.id).join(",");
+export function usePixelSprites(sources: SpriteSource[]): Record<string, string | null> {
+  const [sprites, setSprites] = useState<Record<string, string | null>>({});
+  const known = useRef(new Set<string>());
+  const keys = sources.map((source) => source.key).join(",");
 
   useEffect(() => {
     let cancelled = false;
-    const queue = items.filter((item) => !known.current.has(item.id));
+    const queue = sources.filter((source) => !known.current.has(source.key));
 
     async function worker() {
-      for (let item = queue.shift(); item && !cancelled; item = queue.shift()) {
-        const url = await getSprite(item);
+      for (let source = queue.shift(); source && !cancelled; source = queue.shift()) {
+        const url = await getPixelSprite(source.key, source.url);
         if (cancelled) return;
-        known.current.add(item.id);
-        setSprites((current) => ({ ...current, [item.id]: url }));
+        known.current.add(source.key);
+        setSprites((current) => ({ ...current, [source.key]: url }));
       }
     }
 
@@ -31,8 +33,13 @@ export function useSprites(items: Item[]): Record<number, string | null> {
     return () => {
       cancelled = true;
     };
-    // Keyed on `ids`, not `items`: the caller passes a new array on every render.
-  }, [ids]);
+    // Keyed on `keys`, not `sources`: the caller passes a new array on every render.
+  }, [keys]);
 
   return sprites;
+}
+
+/** Enlarged item sprites, keyed by item id. */
+export function useSprites(items: Item[]): Record<string, string | null> {
+  return usePixelSprites(items.map((item) => ({ key: String(item.id), url: itemIconUrl(item) })));
 }
