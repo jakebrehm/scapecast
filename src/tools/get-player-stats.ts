@@ -22,7 +22,7 @@ export default async function tool(input: Input) {
   const player = await getPlayer(username).catch((error) => {
     if (error instanceof HttpError && error.status === 404) {
       throw new Error(
-        `"${username}" isn't tracked on Wise Old Man. The user can start tracking them from the Look up OSRS Player command.`,
+        `"${username}" isn't tracked on Wise Old Man. The user can start tracking them from the Look up Player command.`,
       );
     }
     throw error;

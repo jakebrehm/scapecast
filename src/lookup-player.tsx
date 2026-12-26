@@ -252,7 +252,7 @@ function PlayerPicker() {
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Type a username, or pick a player below..."
-      navigationTitle="Look up OSRS Player"
+      navigationTitle="Look up Player"
     >
       {typed && !listed && (
         <List.Section title="Look Up">

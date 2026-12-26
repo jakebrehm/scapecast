@@ -35,7 +35,7 @@ export default function MyAccountWidget() {
   const actions = (
     <ActionPanel>
       <Action
-        title="Open in Look up OSRS Player"
+        title="Open in Look up Player"
         onAction={() =>
           launchCommand({ name: "lookup-player", type: LaunchType.UserInitiated, arguments: { username } })
         }

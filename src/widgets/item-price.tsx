@@ -152,7 +152,7 @@ function ItemActions({ entry: { item, buy } }: { entry: Entry }) {
   return (
     <ActionPanel>
       <Action
-        title="Open in Search OSRS Grand Exchange"
+        title="Open in Search Grand Exchange"
         onAction={() =>
           launchCommand({ name: "search-grand-exchange", type: LaunchType.UserInitiated, fallbackText: item.name })
         }

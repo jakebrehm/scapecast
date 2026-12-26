@@ -30,13 +30,13 @@
       "type": "textfield",
       "required": false,
       "title": "Your Username",
-      "description": "Your RuneScape name. Look up OSRS Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats."
+      "description": "Your RuneScape name. Look up Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats."
     }
   ],
   "commands": [
     {
       "name": "search-grand-exchange",
-      "title": "Search OSRS Grand Exchange",
+      "title": "Search Grand Exchange",
       "subtitle": "Old School RuneScape",
       "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
       "mode": "view",
@@ -86,7 +86,7 @@
     },
     {
       "name": "search-wiki",
-      "title": "Search OSRS Wiki",
+      "title": "Search Wiki",
       "subtitle": "Old School RuneScape",
       "description": "Search the Old School RuneScape Wiki and open articles.",
       "mode": "view",
@@ -102,7 +102,7 @@
     },
     {
       "name": "lookup-player",
-      "title": "Look up OSRS Player",
+      "title": "Look up Player",
       "subtitle": "Old School RuneScape",
       "description": "Show a player's skills, boss kills, activities and weekly gains from Wise Old Man.",
       "mode": "view",
