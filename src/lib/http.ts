@@ -1,9 +1,7 @@
 import { Cache } from "@raycast/api";
 
-/**
- * The OSRS Wiki and Wise Old Man both ask for a descriptive User-Agent with contact details on every request:
- * https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices#Please_set_a_descriptive_User-Agent!
- */
+// The OSRS Wiki asks for a User-Agent that says what the requests are for:
+// https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices#Please_set_a_descriptive_User-Agent!
 export const USER_AGENT = "Scapecast Raycast extension - https://www.raycast.com/jakebrehm/scapecast";
 
 export const MINUTE = 60 * 1000;
