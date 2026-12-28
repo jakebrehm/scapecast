@@ -1,6 +1,8 @@
 # Scapecast for RuneScape
 
-Old School RuneScape tools for Raycast: Grand Exchange prices, player stats, wiki search, widgets and Raycast AI tools.
+Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki from Raycast, with widgets and AI tools. [Install it from the Raycast Store](https://www.raycast.com/jakebrehm/scapecast).
+
+![Search Grand Exchange showing favorite items as a grid of pixel-art sprites with their prices](media/grand-exchange.png)
 
 ## Commands
 
@@ -14,6 +16,8 @@ Both searches start with any short text you have selected in another app, so you
 
 - **Item Price**: the price of one or more items (comma-separated in the widget's settings), as icons or a chart.
 - **My Account**: your total level, XP and boss kills this week, collection log count, combat level and most-trained skill.
+
+![The Item Price widget charting two items next to the My Account widget, above Raycast's root search](media/widgets.png)
 
 ## Raycast AI
 
