@@ -4,7 +4,7 @@ Old School RuneScape tools for Raycast: Grand Exchange prices, player stats, wik
 
 ## Commands
 
-- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit and alch values. Pin your favorite items to the top with ⌘.
+- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit and alch values. Pin your favorite items to the top with the Pin action (⌘. on macOS).
 - **Search Wiki**: search the full text of the OSRS Wiki, with a preview of each article.
 - **Look up Player**: a player's skills, bosses and activities, with XP gained this week. Save players you check often; recently viewed players are listed too.
 
@@ -28,7 +28,7 @@ Mention `@scapecast` in Raycast AI to ask things like:
 
 Set **Your Username** in the extension's settings. Look up Player then opens your stats straight away, the My Account widget shows your account, and Raycast AI knows who "I" am.
 
-Player stats come from [Wise Old Man](https://wiseoldman.net). If a player isn't tracked there yet, Look up Player offers to start tracking them. Stats only refresh from the official hiscores when you choose **Update from Hiscores** (⌘U); Scapecast never asks Wise Old Man to update on its own.
+Player stats come from [Wise Old Man](https://wiseoldman.net). If a player isn't tracked there yet, Look up Player offers to start tracking them. Stats only refresh from the official hiscores when you choose **Update from Hiscores** (⌘U on macOS, Ctrl+U on Windows); Scapecast never asks Wise Old Man to update on its own.
 
 ## Credits
 

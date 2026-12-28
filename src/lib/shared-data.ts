@@ -3,7 +3,8 @@ import { useEffect, useReducer } from "react";
 type Entry = { data?: unknown; error?: Error; isLoading: boolean };
 
 // Raycast doesn't re-render a pushed view when the view underneath changes, so data that several views show is kept
-// here, and a reload from any view updates all of them.
+// here, and a reload from any view updates all of them. Each view re-checks the disk cache when it opens, so data
+// that has expired there is refetched.
 const entries = new Map<string, Entry>();
 const listeners = new Map<string, Set<() => void>>();
 
@@ -29,8 +30,7 @@ export function useSharedData<T>(key: string | undefined, fetcher: (force: boole
     const keyListeners = listeners.get(key) ?? new Set();
     listeners.set(key, keyListeners);
     keyListeners.add(rerender);
-    const entry = entries.get(key);
-    if (!entry || (!entry.data && !entry.isLoading)) load(key, fetcher, false);
+    if (!entries.get(key)?.isLoading) load(key, fetcher, false);
     return () => {
       keyListeners.delete(rerender);
     };
