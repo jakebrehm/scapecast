@@ -127,7 +127,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   if (sections.length === 0) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
     return (
-      <Grid isLoading={player.isLoading} searchBarPlaceholder="Filter skills, bosses and activities...">
+      <Grid isLoading={player.isLoading} searchBarPlaceholder="Filter skills, bosses, and activities...">
         {!player.isLoading && (
           <Grid.EmptyView
             icon={notTracked ? Icon.MagnifyingGlass : Icon.Warning}
@@ -160,7 +160,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
       inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
       navigationTitle={pushed ? name : undefined}
-      searchBarPlaceholder="Filter skills, bosses and activities..."
+      searchBarPlaceholder="Filter skills, bosses, and activities..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
           {Object.entries(CATEGORIES).map(([key, title]) => (

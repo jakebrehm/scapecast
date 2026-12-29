@@ -18,7 +18,9 @@ async function load(key: string, fetcher: (force: boolean) => Promise<unknown>, 
   try {
     update(key, { data: await fetcher(force), error: undefined, isLoading: false });
   } catch (error) {
-    update(key, { error: error instanceof Error ? error : new Error(String(error)), isLoading: false });
+    const failure = error instanceof Error ? error : new Error(String(error));
+    update(key, { error: failure, isLoading: false });
+    return failure;
   }
 }
 
@@ -41,6 +43,6 @@ export function useSharedData<T>(key: string | undefined, fetcher: (force: boole
     data: entry?.data as T | undefined,
     error: entry?.error,
     isLoading: key ? (entry?.isLoading ?? true) : false,
-    reload: (force = true) => (key ? load(key, fetcher, force) : Promise.resolve()),
+    reload: (force = true) => (key ? load(key, fetcher, force) : Promise.resolve(undefined)),
   };
 }

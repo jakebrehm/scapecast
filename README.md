@@ -1,21 +1,21 @@
 # Scapecast for RuneScape
 
-Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki from Raycast, with widgets and AI tools.
+Check Old School RuneScape Grand Exchange prices, look up player stats, and search the wiki from Raycast, with widgets and AI tools.
 
 ![Search Grand Exchange showing favorite items as a grid of pixel-art sprites with their prices](media/grand-exchange.png)
 
 ## Commands
 
-- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit and alch values. Pin your favorite items to the top with the Pin action (⌘. on macOS).
+- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable, or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit, and alch values. Pin your favorite items to the top with the Pin action (⌘. on macOS).
 - **Search Wiki**: search the full text of the OSRS Wiki, with a preview of each article.
-- **Look up Player**: a player's skills, bosses and activities, with XP gained this week. Save players you check often; recently viewed players are listed too.
+- **Look up Player**: a player's skills, bosses, and activities, with XP gained this week. Save players you check often; recently viewed players are listed too.
 
 Both searches start with any short text you have selected in another app, so you can select an item name and open the command to look it up.
 
 ## Widgets
 
 - **Item Price**: the price of one or more items (comma-separated in the widget's settings), as icons or a chart.
-- **My Account**: your total level, XP and boss kills this week, collection log count, combat level and most-trained skill.
+- **My Account**: your total level, XP and boss kills this week, collection log count, combat level, and most-trained skill.
 
 ![The Item Price widget charting two items next to the My Account widget, above Raycast's root search](media/widgets.png)
 

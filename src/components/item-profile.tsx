@@ -132,7 +132,7 @@ export function ItemProfile({ item }: { item: Item }) {
             title="Refresh Prices"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => prices.reload()}
+            onAction={prices.refresh}
           />
         </ActionPanel>
       }
