@@ -4,6 +4,7 @@
 
 - Scapecast now runs on Windows.
 - Reload in the widgets now fetches fresh data instead of returning cached results.
+- Refresh Prices now confirms with a toast, or shows the error if the refresh fails.
 - Player profiles say when this week's gains couldn't be loaded, instead of showing no changes.
 - Wiki errors are no longer cached as empty results.
 - Players and prices are re-checked when you return to them, so expired data is refreshed.
