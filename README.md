@@ -1,6 +1,6 @@
 # Scapecast for RuneScape
 
-Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki from Raycast, with widgets and AI tools. [Install it from the Raycast Store](https://www.raycast.com/jakebrehm/scapecast).
+Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki from Raycast, with widgets and AI tools.
 
 ![Search Grand Exchange showing favorite items as a grid of pixel-art sprites with their prices](media/grand-exchange.png)
 
