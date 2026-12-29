@@ -1,4 +1,8 @@
-# Scapecast for RuneScape
+<p align="center">
+  <img src="media/logo.png" alt="Scapecast for RuneScape logo: a blue partyhat" width="128">
+</p>
+
+<h1 align="center">Scapecast for RuneScape</h1>
 
 Check Old School RuneScape Grand Exchange prices, look up player stats, and search the wiki from Raycast, with widgets and AI tools.
 
